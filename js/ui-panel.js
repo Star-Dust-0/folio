@@ -1,6 +1,7 @@
 // The panel: every book, one book, one of your shelves, the settings. What a book is made of is shown as swatches of the
 // real thing and as this very book's covers and spines.
 import { ICON, nameIt } from './icons.js';
+import { applyStatic, getLang, setLang } from './strings.js';
 import { status as statusOf } from './arrange.js';
 import { dateLine } from './reading.js';
 import { sectionsOf } from './arrange.js';
@@ -326,9 +327,10 @@ export class PanelUI {
       'Settings',
       `<div class="seg" role="tablist"><button type="button" role="tab" data-tab="app" aria-label="Settings">${ICON.settings}</button><button type="button" role="tab" data-tab="help" aria-label="How to">${ICON.help}</button></div>
        <div data-pane="app">
-       <section><h3>Language</h3>
-         <div class="line"><span dir="rtl" lang="ar">العربية</span><span class="quiet" id="st-lang-soon">coming soon</span></div>
-       </section>
+       <section><h3>Language</h3><div class="seg" id="st-lang" role="radiogroup" aria-label="Language">
+         <button type="button" role="radio" data-lang="en" aria-pressed="${getLang() === 'en'}">English</button>
+         <button type="button" role="radio" data-lang="ar" aria-pressed="${getLang() === 'ar'}">العربية</button>
+       </div></section>
          <section><h3>Paper</h3><div id="pe-lib"></div></section>
          <section><div class="line"><span>Wears as you read</span><button type="button" class="switch" id="st-wear" role="switch" aria-checked="${app.livingWear}" aria-label="Books wear as you read them"></button></div>
          <div class="line"><span>Strong shine-through</span><button type="button" class="switch" id="st-through" role="switch" aria-checked="${app.strongThrough}" aria-label="The other side’s print shows through more strongly"></button></div>
@@ -357,6 +359,16 @@ export class PanelUI {
        </div>
        <div data-pane="help">${HOW}</div>`,
     );
+    const langSeg = body.querySelector('#st-lang');
+    if (langSeg)
+      langSeg.addEventListener('click', (ev) => {
+        const b = ev.target.closest('[data-lang]');
+        if (!b) return;
+        const next = setLang(b.dataset.lang);
+        try { localStorage.setItem('folio.lang', next); } catch (e) {}
+        applyStatic();
+        this.openSettings(tab);
+      });
     this.tabs(body, tab);
     mountSync(app, body.querySelector('#sy-sync'));
     this.mountPaperEditor(body.querySelector('#pe-lib'), app.libraryPaper, (st, final) => app.setLibraryPaper(st, { final }));
