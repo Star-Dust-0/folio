@@ -206,14 +206,16 @@ export class CatalogueUI {
   catRow(row, box) {
     const i = box.rows.push(row) - 1;
     const arabic = row.lib === 'hindawi' || row.lang === 'ar';
-    const about = [row.author, arabic ? '' : tongue(row.lang), row.more && !/^(?:eulogikon|greeklibrary|idealism)$/.test(row.lib) ? `tr. ${row.more}` : row.more, row.volume, row.year].filter(Boolean).join(' · ');
+    // The name stands in its own span and the facts after it in another: a name longer than the row ends on an ellipsis
+    // and the language is still there. One string cut by the row's edge left a bare "(" and lost the language.
+    const rest = [arabic ? '' : tongue(row.lang), row.more && !/^(?:eulogikon|greeklibrary|idealism)$/.test(row.lib) ? `tr. ${row.more}` : row.more, row.volume, row.year].filter(Boolean).join(' · ');
     const pic =
       row.lib === 'archive'
         ? `<span class="pic"><img src="https://archive.org/services/img/${encodeURIComponent(row.key)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"></span>`
         : row.lib === 'hindawi'
           ? `<span class="pic"><img src="https://downloads.hindawi.org/covers/svg/270x360/${encodeURIComponent(row.key)}.svg" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"></span>`
           : '';
-    return `<li><button type="button" data-row="${i}" data-src="${esc(C.sourceOf(row))}">${pic}<span class="w"${arabic ? ' dir="rtl"' : ''}><b>${esc(row.title)}</b><small>${esc(about)}</small></span><span class="state">${this.catState(row)}</span></button><span class="fmts" data-for="${i}"></span></li>`;
+    return `<li><button type="button" data-row="${i}" data-src="${esc(C.sourceOf(row))}">${pic}<span class="w"${arabic ? ' dir="rtl"' : ''}><b>${esc(row.title)}</b><small>${row.author ? `<span class="au">${esc(row.author)}</span>` : ''}${rest ? `<span class="rest">${row.author ? '\u00a0·\u00a0' : ''}${esc(rest)}</span>` : ''}</small></span><span class="state">${this.catState(row)}</span></button><span class="fmts" data-for="${i}"></span></li>`;
   }
 
   catState(row) {
