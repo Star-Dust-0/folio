@@ -655,6 +655,45 @@ body[data-theme='color'] #panel:not([data-manuscript]) .panel-body {
   color: #f4f4f0;
 }
 
+/* ---- Thmanyah, for the reading page (the manuscript sheet) and nothing else.
+   Arabic only: the unicode-range keeps every Latin character out of the face, so the English on the page is unchanged.
+   The local copy is tried first; if it is ever missing the same file is fetched from the contributor's copy at a pinned
+   commit, and if that fails too the Arabic falls back to the bundled Amiri, never to a system serif. */
+@font-face {
+  font-family: 'Thmanyah Serif Text';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('fonts/thmanyah-serif-text-regular.woff2') format('woff2'),
+       url('https://cdn.jsdelivr.net/gh/SssiiiSssii1/folio@d25edc44/fonts/thmanyah-serif-text-regular.woff2') format('woff2');
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFC;
+}
+@font-face {
+  font-family: 'Thmanyah Serif Text';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('fonts/thmanyah-serif-text-bold.woff2') format('woff2'),
+       url('https://cdn.jsdelivr.net/gh/SssiiiSssii1/folio@d25edc44/fonts/thmanyah-serif-text-bold.woff2') format('woff2');
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFC;
+}
+@font-face {
+  font-family: 'Thmanyah Serif Display';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('fonts/thmanyah-serif-display-regular.woff2') format('woff2'),
+       url('https://cdn.jsdelivr.net/gh/SssiiiSssii1/folio@d25edc44/fonts/thmanyah-serif-display-regular.woff2') format('woff2');
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFC;
+}
+/* the sheet itself: Arabic in Thmanyah, Latin still in Folio Serif, and Amiri after Thmanyah for Arabic if it fails */
+#panel[data-manuscript] .rd,
+#panel[data-manuscript] .rd * {
+  font-family: 'Thmanyah Serif Text', 'Folio Serif', 'Amiri', Georgia, serif;
+}
+.ms-sheet {
+  font-family: 'Thmanyah Serif Text', 'Amiri', 'Folio Serif', Georgia, serif;
+}
 </style>
 </head>
 <!-- .s: only on the shelf; .r: only while a book is open. Icons and names: ui.js -->
