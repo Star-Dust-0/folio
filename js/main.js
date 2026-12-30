@@ -6,6 +6,7 @@ import { Shelf, SHELF_Z } from './shelf.js';
 import { Reader } from './reader.js';
 import { Lighting } from './lighting.js';
 import { Palette, WALLS } from './palette.js';
+import { applyStatic, setLang } from './strings.js';
 import { Stage } from './stage.js';
 import { LampShow } from './lampshow.js';
 import { Titles } from './titles.js';
@@ -46,6 +47,13 @@ const clock = (ms) => {
   const s = Math.max(0, Math.round((ms || 0) / 1000));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
+
+// The interface speaks English until she has chosen otherwise in Settings. This is read before anything is drawn, so
+// the first paint is already in the right language and the right direction.
+try {
+  setLang(localStorage.getItem('folio.lang') || 'en');
+  applyStatic(); // the words written straight into the markup, in the language she chose
+} catch (e) {}
 
 const FOV = 18;
 
