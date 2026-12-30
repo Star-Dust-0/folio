@@ -102,6 +102,18 @@ export class Palette {
     const panel = this.night ? mix([br, bg2, bb], [0x15, 0x12, 0x0e], 0.26) : mix([br, bg2, bb], [255, 255, 255], dim ? 0.87 : 0.2);
     body.style.setProperty('--panel', `rgb(${panel.join(', ')})`);
     body.style.setProperty('--panel-rgb', panel.join(', '));
+    // The sheet's ink is decided from the sheet's own colour, at the same moment it is set - not from the wall's name.
+    // The wall changes in one step and the sheet fades to its new colour, so a rule keyed on the theme gave cream words
+    // on a sheet that was still light for the length of the fade: measured 1.48:1. Whichever ink reads better on this
+    // exact colour wins, so the words and the paper move together.
+    const inkDark = [0x1a, 0x19, 0x17];
+    const inkCream = [0xf4, 0xf4, 0xf0];
+    body.style.setProperty('--panel-ink', contrast(inkCream, panel) > contrast(inkDark, panel) ? '#f4f4f0' : '#1a1917');
+    // and the quiet ink for that same sheet: the least faint ink that still reads on this colour, so a small label is
+    // never left as a grey that was chosen for a sheet the panel no longer is
+    const inkForPanel = contrast(inkCream, panel) > contrast(inkDark, panel) ? inkCream : inkDark;
+    const quietOnPanel = leastAlpha(inkForPanel, panel, 4.5);
+    body.style.setProperty('--panel-quiet', `rgba(${inkForPanel.join(', ')}, ${quietOnPanel.toFixed(3)})`);
     body.style.setProperty('--raised', dim ? `rgb(${mix([fr, fg2, fb], panel, 0.24).join(', ')})` : '#fff');
     // Quiet text is a rule, not a hand-picked grey: the least faint ink that still reads on this sheet
     // (4.5:1 for a line of text, 3:1 for a large one), measured against the sheet the text sits on.
