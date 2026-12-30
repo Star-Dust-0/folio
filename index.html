@@ -706,7 +706,7 @@ body[data-theme='color'] #panel:not([data-manuscript]) .panel-body {
   z-index: 9000;
   display: grid;
   place-items: center;
-  contain: strict;
+
   background: #e6e3db;
   color: #1a1917;
   transition: opacity 0.34s ease;
@@ -720,7 +720,7 @@ html[data-boot-theme='dark'] #boot { background: #000; color: #f4f4f0; }
 @keyframes boot-run { from { transform: translateX(-100%); } to { transform: translateX(330%); } }
 .boot-say { margin: 0; font: italic 400 13px/1.3 'Folio Serif', Georgia, serif; opacity: 0.62; }
 .boot-late { margin: 0; max-width: 15em; text-align: center; font: italic 400 13px/1.35 'Folio Serif', Georgia, serif; opacity: 0; animation: boot-show 0s linear 6s forwards; }
-.boot-line { animation: boot-run 1.15s ease-in-out infinite, boot-away 0s linear 6s forwards; }
+.boot-line { animation: boot-away 0s linear 6s forwards; }
 @keyframes boot-show { to { opacity: 0.62; } }
 @keyframes boot-away { to { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .boot-line i { animation: none; width: 100%; } }
