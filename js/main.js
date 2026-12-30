@@ -172,24 +172,35 @@ function showTiming(rec, app) {
     box.innerHTML = `<style>
       [data-timing]{position:fixed;inset:auto 0 0 0;z-index:9999;background:#1a1917;color:#f4f4f0;padding:10px 12px 14px;
         font:12px/1.45 ui-monospace,Menlo,monospace;max-height:52vh;overflow:auto;-webkit-text-size-adjust:100%}
-      [data-timing] pre{margin:0;white-space:pre-wrap;word-break:break-word;font:inherit}
+      [data-timing] pre{margin:0;white-space:pre-wrap;word-break:break-word;font:inherit;
+        -webkit-user-select:text;user-select:text}
       [data-timing] button{margin:8px 0 0;padding:8px 14px;border:1px solid #f4f4f0;border-radius:4px;background:#f4f4f0;
         color:#1a1917;font:600 13px/1 system-ui,sans-serif}
     </style><pre></pre><button type="button">Copy the record</button>`;
     box.querySelector('pre').textContent = text;
     const b = box.querySelector('button');
+    const pre = box.querySelector('pre');
+    const selectAll = () => {
+      const r = document.createRange();
+      r.selectNodeContents(pre);
+      const sel = getSelection();
+      sel.removeAllRanges();
+      sel.addRange(r);
+    };
     b.addEventListener('click', async () => {
+      // (a browser may refuse the clipboard outright - an in-app browser, or a page not served over https - so the
+      // old copy command gets its turn before the words are simply left selected for her to copy by hand)
       try {
         await navigator.clipboard.writeText(text);
         b.textContent = 'Copied';
-      } catch {
-        const r = document.createRange();
-        r.selectNodeContents(box.querySelector('pre'));
-        const sel = getSelection();
-        sel.removeAllRanges();
-        sel.addRange(r);
-        b.textContent = 'Selected: press Copy';
-      }
+        return;
+      } catch {}
+      selectAll();
+      let done = false;
+      try {
+        done = document.execCommand('copy');
+      } catch {}
+      b.textContent = done ? 'Copied' : 'Selected: press Copy';
     });
     document.body.appendChild(box);
     if (app) app.invalidate();
