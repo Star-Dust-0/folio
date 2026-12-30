@@ -2136,6 +2136,17 @@ class App {
     this.renderer.render(this.scene, cam);
     this.renderer.setClearColor(0x000000, 0);
     if (this.magnifier.enabled && this.reader.isOpen) this.magnifier.render(this.renderer, this.scene, cam, this.stage.uniforms.under.value, this.reader.model.group.position.z);
+    this.bootAway();
+  }
+
+  /** The room is on screen: let the first-paint sheet go, once, with a short fade. */
+  bootAway() {
+    if (this.booted) return;
+    this.booted = true;
+    const b = document.getElementById('boot');
+    if (!b) return;
+    b.classList.add('gone');
+    setTimeout(() => b.remove(), 380);
   }
 }
 
