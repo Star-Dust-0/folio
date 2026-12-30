@@ -10,8 +10,9 @@
 import { ICON } from './icons.js';
 import { $, esc } from './ui-common.js';
 import { coverPic } from './ui-pictures.js';
+import { daysWord, getLang, locale, streakTail, t } from './strings.js';
 import { status as statusOf } from './arrange.js';
-import { CUT_WORDS, cutOff, dateLine, dayKey, daysLeft, goal, setGoal, shortDay, spoken, streak, week, progressOf, weekday } from './reading.js';
+import { CUT_WORDS, bestMonthDays, cutOff, dateLine, dayKey, daysLeft, goal, setGoal, shortDay, spoken, streak, week, progressOf, weekday } from './reading.js';
 import { readExport, planImport } from './goodreads.js';
 import { pourIfDue } from './teapot.js';
 import * as store from './store.js';
@@ -37,7 +38,7 @@ export class ReadingUI {
     const ledge = document.createElement('section');
     ledge.id = 'ledge';
     ledge.hidden = true;
-    ledge.setAttribute('aria-label', 'Your reading');
+    ledge.setAttribute('aria-label', t('reading.title'));
     ledge.innerHTML = `<button type="button" class="slip" id="ledge-figures"></button><div class="standing" id="ledge-books"></div>`;
     document.body.append(ledge);
     $('ledge-figures').addEventListener('click', () => this.openReading());
@@ -88,11 +89,11 @@ export class ReadingUI {
     const pct = want ? Math.min(100, Math.round((100 * mins) / want)) : 0;
     const marks = weekNow.days.map((d) => `<i class="${d.read ? 'on' : ''}${d.today ? ' now' : ''}" title="${esc(d.date)}"></i>`).join('');
     $('ledge-figures').innerHTML = `
-      <span class="run"><b>${run.days || 0}</b><em>${run.days === 1 ? 'day' : 'days'}</em></span>
+      <span class="run"><b>${run.days || 0}</b><em>${daysWord(run.days)}</em></span>
       <span class="tally" aria-hidden="true">${marks}</span>
-      <span class="today"><b>${mins}</b><em>of ${aimWords(want)}</em></span>
+      <span class="today"><b>${mins}</b><em>${t('reading.of', { aim: aimWords(want) })}</em></span>
       <span class="rule" aria-hidden="true"><i style="width:${pct}%"></i></span>`;
-    $('ledge-figures').setAttribute('aria-label', `${run.days} ${run.days === 1 ? 'day' : 'days'} running, ${mins} of ${aimWords(want)} today. Your reading.`);
+    $('ledge-figures').setAttribute('aria-label', `${run.days} ${daysWord(run.days)} running, ${mins} of ${aimWords(want)} today. Your reading.`);
     const strip = $('ledge-books');
     const shown = books.slice(0, LEDGE_BOOKS);
     strip.dataset.key = shown.map((m) => `${m.id}:${m.spread}:${m.openedAt}`).join('|');
@@ -283,42 +284,47 @@ export class ReadingUI {
       this.calM = now.getMonth();
     }
     const monthHtml = await monthView(app, this.calY, this.calM);
+    const bm = await bestMonthDays();
     const body = this.openPanel(
       'reading',
       '',
       `<div class="rd">
-         <button type="button" class="rd-x" data-act="close" aria-label="Close">${ICON.close}</button>
-         <header class="rd-head"><h1>Your reading</h1></header>
+         <button type="button" class="rd-x" data-act="close" aria-label="${t('reading.close')}">${ICON.close}</button>
+         <header class="rd-head"><h1>${t('reading.title')}</h1></header>
          <section class="rd-sec rd-today">
-           <p class="rd-k">Today</p>
-           <p class="rd-big">${spoken(todayMs)}<span class="rd-of">of ${aimWords(want)}</span></p>
+           <p class="rd-k">${t('reading.today')}</p>
+           <p class="rd-big">${spoken(todayMs)}<span class="rd-of">${t('reading.of', { aim: aimWords(want) })}</span></p>
            <div class="rd-rule" aria-hidden="true"><i style="width:${pct}%"></i></div>
          </section>
          <section class="rd-sec rd-week">
-           <p class="rd-k">This week</p>
-           <p class="rd-line"><b>${weekNow.read}</b> ${weekNow.read === 1 ? 'day' : 'days'} read<span class="rd-dot">·</span><b>${spoken(weekNow.ms)}</b> in all<span class="rd-dot">·</span><b>${done}</b> finished</p>
-           <div class="rd-garden" role="group" aria-label="The last seven days">${days.map((d, i) => sprig(d, i === days.length - 1)).join('')}</div>
+           <p class="rd-k">${t('reading.week')}</p>
+           <p class="rd-line">${t('reading.weekLine', { days: `<b>${weekNow.read}</b>`, dayWord: daysWord(weekNow.read), total: `<b>${spoken(weekNow.ms)}</b>`, done: `<b>${done}</b>` })}</p>
+           <div class="rd-garden" role="group" dir="ltr" aria-label="${t('reading.lastSeven')}">${days.map((d, i) => sprig(d, i === days.length - 1)).join('')}</div>
            <section class="rd-day" hidden></section>
          </section>
          <section class="rd-sec rd-month">
-           <p class="rd-k">The month</p>
+           <p class="rd-k">${t('reading.month')}</p>
            <div class="rd-month-in">${monthHtml}</div>
          </section>
          <section class="rd-sec rd-run">
-           <p class="rd-k">The run</p>
-           ${
-             run.days === 0 && run.best > 0
-               ? `<div class="rd-mark-box"><div class="rd-candles">${candles(0)}</div><p class="rd-say"><b>${esc(CAT_SAYS.big)}</b><span>${esc(CAT_SAYS.small)}</span></p></div>`
-               : `<div class="rd-run-in"><p class="rd-line"><b>${run.days}</b> ${run.days === 1 ? 'day' : 'days'} running<span class="rd-dot">·</span>best ${run.best}</p><div class="rd-candles">${candles(run.days)}</div></div>`
-           }
+           <p class="rd-k">${t('reading.run')}</p>
+           <div class="rd-run-in">
+             ${
+               run.days === 0
+                 ? `<p class="rd-line">${t('reading.noStreak')}</p>`
+                 : `<p class="rd-line">${run.days === 2 && getLang() === 'ar' ? '' : `<b>${run.days}</b> `}${streakTail(run.days)}</p>`
+             }
+             ${bm.days > 0 ? `<p class="rd-line">${t('reading.bestMonth', { n: bm.days, word: daysWord(bm.days) })}</p>` : ''}
+             <div class="rd-candles" dir="ltr">${candles(run.days)}</div>
+           </div>
          </section>
-         <section class="rd-sec rd-aim" role="group" aria-label="A day's reading">
-           <h3>A day's reading</h3>
-           <div class="rd-set"><span class="rd-hm"><input id="ms-h" inputmode="numeric" aria-label="Hours a day" value="${Math.floor(want / 60)}" autocomplete="off"><i>h</i><input id="ms-m" inputmode="numeric" aria-label="Minutes a day" value="${want % 60}" autocomplete="off"><i>min</i></span></div>
-           <p class="rd-quiet">Minutes a day. A day counts as read after a minute of it.</p>
+         <section class="rd-sec rd-aim" role="group" aria-label="${t('reading.aDaysReading')}">
+           <h3>${t('reading.aDaysReading')}</h3>
+           <div class="rd-set"><span class="rd-hm"><input id="ms-h" inputmode="numeric" aria-label="${t('reading.hoursADay')}" value="${Math.floor(want / 60)}" autocomplete="off"><i>${t('unit.hour')}</i><input id="ms-m" inputmode="numeric" aria-label="${t('reading.minutesADay')}" value="${want % 60}" autocomplete="off"><i>${t('unit.min')}</i></span></div>
+           <p class="rd-quiet">${t('reading.aimQuiet')}</p>
          </section>
-         <section class="rd-sec rd-now">
-           <h3>In the middle of</h3>
+         ${books.length ? `<section class="rd-sec rd-now">
+           <h3>${t('reading.inTheMiddle')}</h3>
            ${
              books.length
                ? books
@@ -336,9 +342,9 @@ export class ReadingUI {
                      </div>`;
                    })
                    .join('')
-               : `<p class="rd-book-a">No book begun and left open.</p>`
+               : ''
            }
-         </section>
+         </section>` : ''}
          ${
            cut.length
              ? `<section class="rd-sec rd-block">
@@ -357,7 +363,7 @@ export class ReadingUI {
          ${
            finished.length
              ? `<section class="rd-sec rd-done">
-           <h3>Read to the end</h3>
+           <h3>${t('reading.readToEnd')}</h3>
            ${finished
              .slice(0, 4)
              .map((b) => `<div class="rd-book"><p class="rd-book-t">${esc(b.title)}</p><p class="rd-book-a">${esc(dateLine(b))}</p></div>`)
@@ -366,7 +372,7 @@ export class ReadingUI {
              : ''
          }
          <section class="rd-sec rd-goodreads">
-           <button type="button" class="rd-btn" data-act="import">Bring in a Goodreads shelf</button>
+           <button type="button" class="rd-btn" data-act="import">${t('reading.goodreads')}</button>
            <p class="rd-quiet">A CSV from Goodreads, read here on the device: the shelves, the stars and the days you finished a book, put on the books you already have.</p>
            ${this.imported ? `<p class="rd-brought">Brought in ${this.imported.rows} ${this.imported.rows === 1 ? 'book' : 'books'}. ${this.imported.matched} on your shelf${this.imported.wrote ? `, ${this.imported.wrote} took the shelf, stars or date` : ''}.${this.imported.missing.length ? ` Not here yet: ${this.imported.missing.map((m) => esc(m.title)).join(' · ')}${this.imported.more ? ' …' : ''}` : ''}</p>` : ''}
          </section>
@@ -393,7 +399,7 @@ export class ReadingUI {
         $('ms-m').value = n % 60;
       }
       for (const b of body.querySelectorAll('[data-goal]')) b.setAttribute('aria-pressed', String(+b.dataset.goal === n));
-      body.querySelector('.rd-today .rd-of').textContent = `of ${aimWords(n)}`;
+      body.querySelector('.rd-today .rd-of').textContent = t('reading.of', { aim: aimWords(n) });
       this.syncLedge();
     };
     // the day she means to finish a book: the words are hers to tap, and the day she picks is written on the book
@@ -547,8 +553,8 @@ function dateInput(ms) {
 /** A day's aim in words: 20 min, 1 h 30 min. */
 function aimWords(minutes) {
   const m = Math.max(0, Math.round(minutes || 0));
-  if (m < 60) return `${m} min`;
-  return `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`;
+  if (m < 60) return `${m} ${t('unit.min')}`;
+  return `${Math.floor(m / 60)} ${t('unit.hour')}${m % 60 ? ` ${m % 60} ${t('unit.min')}` : ''}`;
 }
 
 /** The mihrab: a pointed arch on a plinth, an eight-point star at its crown, the title standing inside it. */
@@ -681,10 +687,10 @@ function sprig(day, today) {
   const mins = Math.round((day.ms || 0) / 60000);
   const read = mins >= 1;
   const when = new Date(`${day.date}T12:00:00`);
-  const said = `${when.toLocaleDateString(undefined, { weekday: 'long' })}, ${read ? `${mins} ${mins === 1 ? 'minute' : 'minutes'} read` : 'nothing read'}${today ? ', today' : ''}`;
+  const said = `${when.toLocaleDateString(locale(), { weekday: 'long' })}, ${read ? `${mins} ${mins === 1 ? 'minute' : 'minutes'} read` : 'nothing read'}${today ? ', today' : ''}`;
   return `<button type="button" class="ms-sprig${read ? ' grown' : ''}${today ? ' today' : ''}" data-day="${day.date}" aria-label="${said}, open the day">
     <img src="${read ? candle_lit : candle_unlit}" alt="" width="117" height="240" draggable="false">
-    <span class="ms-day">${when.toLocaleDateString(undefined, { weekday: 'narrow' })}</span>
+    <span class="ms-day">${when.toLocaleDateString(locale(), { weekday: 'narrow' })}</span>
   </button>`;
 }
 
@@ -741,9 +747,9 @@ async function monthView(app, y, m) {
   }
   const byDate = new Map(rows.filter((r) => r.date && r.date.startsWith(prefix)).map((r) => [r.date, r]));
   const known = await namesById(app);
-  const name = first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+  const name = first.toLocaleDateString(locale(), { month: 'long', year: 'numeric' });
   const letters = Array.from({ length: 7 }, (_, i) =>
-    new Date(2024, 0, 7 + i).toLocaleDateString(undefined, { weekday: 'narrow' }),
+    new Date(2024, 0, 7 + i).toLocaleDateString(locale(), { weekday: 'narrow' }),
   );
   const cells = [];
   for (let i = 0; i < first.getDay(); i++) cells.push('<span class="rd-cell blank" aria-hidden="true"></span>');
@@ -796,22 +802,22 @@ async function monthView(app, y, m) {
         .join('')
     : '';
   return `<div class="rd-covers-row">
-      <button type="button" class="rd-covers" data-covers-toggle aria-pressed="${on ? 'true' : 'false'}"><span class="rd-covers-tick" aria-hidden="true"></span>Covers of the books I read</button>
+      <button type="button" class="rd-covers" data-covers-toggle aria-pressed="${on ? 'true' : 'false'}"><span class="rd-covers-tick" aria-hidden="true"></span>${t('reading.covers')}</button>
     </div>
     <div class="rd-month-head">
-      <button type="button" class="rd-step" data-month-step="-1" aria-label="The month before">${CHEVRON('M9 3 L3.2 10 L9 17')}</button>
+      <button type="button" class="rd-step" data-month-step="-1" aria-label="${t('reading.monthBefore')}">${CHEVRON('M9 3 L3.2 10 L9 17')}</button>
       <p class="rd-month-when">${esc(name)}</p>
-      <button type="button" class="rd-step" data-month-step="1" aria-label="The month after"${thisMonth ? ' disabled' : ''}>${CHEVRON('M3 3 L8.8 10 L3 17')}</button>
+      <button type="button" class="rd-step" data-month-step="1" aria-label="${t('reading.monthAfter')}"${thisMonth ? ' disabled' : ''}>${CHEVRON('M3 3 L8.8 10 L3 17')}</button>
     </div>
-    <div class="rd-month-grid" role="group" aria-label="${esc(name)}">
+    <div class="rd-month-grid" role="group" dir="ltr" aria-label="${esc(name)}">
       ${letters.map((l) => `<span class="rd-letter" aria-hidden="true">${esc(l)}</span>`).join('')}
       ${cells.join('')}
     </div>
     ${
       written.length
-        ? `<p class="rd-line rd-month-sum"><b>${readDays}</b> ${readDays === 1 ? 'day' : 'days'} read<span class="rd-dot">·</span><b>${spoken(totalMs)}</b> in all</p>
+        ? `<p class="rd-line rd-month-sum">${t('reading.monthLine', { days: `<b>${readDays}</b>`, dayWord: daysWord(readDays), total: `<b>${spoken(totalMs)}</b>` })}</p>
            <div class="rd-month-days">${list}</div>`
-        : `<p class="rd-quiet">No day of this month has reading on it yet.</p>`
+        : `<p class="rd-quiet">${t('reading.noDayThisMonth')}</p>`
     }`;
 }
 
@@ -824,22 +830,22 @@ async function dayView(app, date) {
     .sort((a, b) => spentOn(b[1]) - spentOn(a[1]))
     .map(([id, v]) => ({ id, meta: known.get(id) || null, ms: spentOn(v), title: nameOn(v) }));
   const when = new Date(`${date}T12:00:00`);
-  const long = when.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+  const long = when.toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' });
   const books = ids.length
     ? ids
         .map((b) => {
           const gone = !b.meta || !!b.meta.gone;
           const title = (b.meta && b.meta.title) || b.title;
-          const when = b.meta && !b.meta.gone ? dateLine(b.meta) : 'no longer on the shelf';
-          return `<div class="rd-day-one"><p class="rd-day-book"><span class="rd-t${title ? '' : ' rd-gone'}" dir="auto">${esc(title || 'a book since removed')}</span><span class="rd-min">${spoken(b.ms)}</span></p>${when ? `<p class="rd-day-dates${gone ? ' rd-gone-line' : ''}">${esc(when)}</p>` : ''}</div>`;
+          const when = b.meta && !b.meta.gone ? dateLine(b.meta) : t('reading.noLongerOnShelf');
+          return `<div class="rd-day-one"><p class="rd-day-book"><span class="rd-t${title ? '' : ' rd-gone'}" dir="auto">${esc(title || t('reading.bookSinceRemoved'))}</span><span class="rd-min">${spoken(b.ms)}</span></p>${when ? `<p class="rd-day-dates${gone ? ' rd-gone-line' : ''}">${esc(when)}</p>` : ''}</div>`;
         })
         .join('')
-    : `<p class="rd-quiet">Nothing recorded in a book that day.</p>`;
+    : `<p class="rd-quiet">${t('reading.nothingThatDay')}</p>`;
   return `<div class="rd-day-in">
     <div class="rd-day-head">
-      <button type="button" class="rd-step" data-day-step="-1" aria-label="The day before">‹</button>
+      <button type="button" class="rd-step" data-day-step="-1" aria-label="${t('reading.dayBefore')}">‹</button>
       <p class="rd-day-when">${esc(long)}</p>
-      <button type="button" class="rd-step" data-day-step="1" aria-label="The day after">›</button>
+      <button type="button" class="rd-step" data-day-step="1" aria-label="${t('reading.dayAfter')}">›</button>
     </div>
     <p class="rd-big">${spoken(ms)}</p>
     ${books}
