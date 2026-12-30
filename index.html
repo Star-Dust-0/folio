@@ -655,7 +655,7 @@ body[data-theme='dark'] #panel:not([data-manuscript]) .panel-head,
 body[data-theme='dark'] #panel:not([data-manuscript]) .panel-body,
 body[data-theme='color'] #panel:not([data-manuscript]) .panel-head,
 body[data-theme='color'] #panel:not([data-manuscript]) .panel-body {
-  color: #f4f4f0;
+  color: var(--panel-ink, #1a1917);
 }
 
 /* ---- Thmanyah, for the reading page (the manuscript sheet) and nothing else.
@@ -736,7 +736,7 @@ html[data-boot-theme='dark'] #boot { background: #000; color: #f4f4f0; }
    happens to have */
 [lang='ar'] { font-family: 'Thmanyah Serif Text', 'Amiri', 'Folio Serif', Georgia, serif; }
 /* "coming soon" is a state, not a disabled grey: it keeps enough ink to be read on the paper (measured, not assumed) */
-#st-lang-soon { color: rgba(26, 25, 23, 0.72); }
+#st-lang-soon { color: var(--panel-quiet, rgba(26, 25, 23, 0.72)); }
 </style>
 </head>
 <!-- .s: only on the shelf; .r: only while a book is open. Icons and names: ui.js -->
