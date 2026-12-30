@@ -326,6 +326,9 @@ export class PanelUI {
       'Settings',
       `<div class="seg" role="tablist"><button type="button" role="tab" data-tab="app" aria-label="Settings">${ICON.settings}</button><button type="button" role="tab" data-tab="help" aria-label="How to">${ICON.help}</button></div>
        <div data-pane="app">
+       <section><h3>Language</h3>
+         <div class="line"><span dir="rtl" lang="ar">العربية</span><span class="quiet" id="st-lang-soon">coming soon</span></div>
+       </section>
          <section><h3>Paper</h3><div id="pe-lib"></div></section>
          <section><div class="line"><span>Wears as you read</span><button type="button" class="switch" id="st-wear" role="switch" aria-checked="${app.livingWear}" aria-label="Books wear as you read them"></button></div>
          <div class="line"><span>Strong shine-through</span><button type="button" class="switch" id="st-through" role="switch" aria-checked="${app.strongThrough}" aria-label="The other side’s print shows through more strongly"></button></div>
