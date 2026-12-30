@@ -724,6 +724,19 @@ html[data-boot-theme='dark'] #boot { background: #000; color: #f4f4f0; }
 @keyframes boot-show { to { opacity: 0.62; } }
 @keyframes boot-away { to { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .boot-line i { animation: none; width: 100%; } }
+/* ---- Where a phone's engine has no aspect-ratio, a box with only a ratio collapses to no height at all and the thing
+   inside it is simply not there. These are the boxes that carry a picture or a swatch: each gets a height it can fall
+   back to, small enough that a browser with aspect-ratio never notices it. */
+.thumbs i { min-height: 40px; }
+.styles .pg { min-height: 44px; }
+.cloths button { min-height: 40px; }
+.papers .pic { min-height: 44px; }
+.range .pig { min-height: 14px; }
+/* the one Arabic word in the settings: set in the face the app now carries, so it is not left to whatever the phone
+   happens to have */
+[lang='ar'] { font-family: 'Thmanyah Serif Text', 'Amiri', 'Folio Serif', Georgia, serif; }
+/* "coming soon" is a state, not a disabled grey: it keeps enough ink to be read on the paper (measured, not assumed) */
+#st-lang-soon { color: rgba(26, 25, 23, 0.72); }
 </style>
 </head>
 <!-- .s: only on the shelf; .r: only while a book is open. Icons and names: ui.js -->
