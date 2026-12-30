@@ -13,6 +13,9 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
+<script>
+  try { if (localStorage.getItem('folio.theme') === 'dark') document.documentElement.setAttribute('data-boot-theme', 'dark'); } catch (e) {}
+</script>
 <link rel="preload" href="fonts/folio-serif.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/app.css">
 <script type="importmap">{ "imports": { "three": "./vendor/three/three.module.min.js" } }</script>
@@ -694,10 +697,45 @@ body[data-theme='color'] #panel:not([data-manuscript]) .panel-body {
 .ms-sheet {
   font-family: 'Thmanyah Serif Text', 'Amiri', 'Folio Serif', Georgia, serif;
 }
+/* ---- The first paint, before a module has run: the room's own paper, the room's own serif, and a line that fills
+   without promising a place it cannot know. Pure CSS, no script in the body (a script after the stylesheet link waits
+   for the sheet and would cost the parse), and it is removed by main.js when the shelf's first frame is drawn. */
+#boot {
+  position: fixed;
+  inset: 0;
+  z-index: 9000;
+  display: grid;
+  place-items: center;
+  contain: strict;
+  background: #e6e3db;
+  color: #1a1917;
+  transition: opacity 0.34s ease;
+}
+html[data-boot-theme='dark'] #boot { background: #000; color: #f4f4f0; }
+#boot.gone { opacity: 0; pointer-events: none; }
+.boot-in { display: grid; justify-items: center; gap: 13px; }
+.boot-name { margin: 0; font: 400 33px/1 'Folio Serif', Georgia, serif; letter-spacing: 0.01em; }
+.boot-line { display: block; width: 128px; height: 1px; background: currentColor; opacity: 0.16; overflow: hidden; }
+.boot-line i { display: block; width: 38%; height: 100%; background: currentColor; opacity: 0.8; animation: boot-run 1.15s ease-in-out infinite; }
+@keyframes boot-run { from { transform: translateX(-100%); } to { transform: translateX(330%); } }
+.boot-say { margin: 0; font: italic 400 13px/1.3 'Folio Serif', Georgia, serif; opacity: 0.62; }
+.boot-late { margin: 0; max-width: 15em; text-align: center; font: italic 400 13px/1.35 'Folio Serif', Georgia, serif; opacity: 0; animation: boot-show 0s linear 6s forwards; }
+.boot-line { animation: boot-run 1.15s ease-in-out infinite, boot-away 0s linear 6s forwards; }
+@keyframes boot-show { to { opacity: 0.62; } }
+@keyframes boot-away { to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .boot-line i { animation: none; width: 100%; } }
 </style>
 </head>
 <!-- .s: only on the shelf; .r: only while a book is open. Icons and names: ui.js -->
 <body data-theme="light" data-mode="shelf">
+<div id="boot" aria-hidden="true">
+  <div class="boot-in">
+    <p class="boot-name">Folio</p>
+    <span class="boot-line" aria-hidden="true"><i></i></span>
+    <p class="boot-say">Opening your library</p>
+    <p class="boot-late">Still opening. A large library takes a moment.</p>
+  </div>
+</div>
 <canvas id="stage" aria-label="Bookshelf"></canvas>
 
 <header id="bar">
