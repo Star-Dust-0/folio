@@ -737,6 +737,89 @@ html[data-boot-theme='dark'] #boot { background: #000; color: #f4f4f0; }
 [lang='ar'] { font-family: 'Thmanyah Serif Text', 'Amiri', 'Folio Serif', Georgia, serif; }
 /* "coming soon" is a state, not a disabled grey: it keeps enough ink to be read on the paper (measured, not assumed) */
 #st-lang-soon { color: var(--panel-quiet, rgba(26, 25, 23, 0.72)); }
+/* ---- Thmanyah, for the reading page (the manuscript sheet) and nothing else.
+   Arabic only: the unicode-range keeps every Latin character out of the face, so the English on the page is unchanged.
+   The local copy is tried first; if it is ever missing the same file is fetched from the contributor's copy at a pinned
+   commit, and if that fails too the Arabic falls back to the bundled Amiri, never to a system serif. */
+@font-face {
+  font-family: 'Thmanyah Serif Text';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('fonts/thmanyah-serif-text-regular.woff2') format('woff2'),
+       url('https://cdn.jsdelivr.net/gh/SssiiiSssii1/folio@d25edc44/fonts/thmanyah-serif-text-regular.woff2') format('woff2');
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFC;
+}
+@font-face {
+  font-family: 'Thmanyah Serif Text';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('fonts/thmanyah-serif-text-bold.woff2') format('woff2'),
+       url('https://cdn.jsdelivr.net/gh/SssiiiSssii1/folio@d25edc44/fonts/thmanyah-serif-text-bold.woff2') format('woff2');
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFC;
+}
+@font-face {
+  font-family: 'Thmanyah Serif Display';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('fonts/thmanyah-serif-display-regular.woff2') format('woff2'),
+       url('https://cdn.jsdelivr.net/gh/SssiiiSssii1/folio@d25edc44/fonts/thmanyah-serif-display-regular.woff2') format('woff2');
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFC;
+}
+/* the sheet itself: Arabic in Thmanyah, Latin still in Folio Serif, and Amiri after Thmanyah for Arabic if it fails */
+#panel[data-manuscript] .rd,
+#panel[data-manuscript] .rd * {
+  font-family: 'Thmanyah Serif Text', 'Folio Serif', 'Amiri', Georgia, serif;
+}
+.ms-sheet {
+  font-family: 'Thmanyah Serif Text', 'Amiri', 'Folio Serif', Georgia, serif;
+}
+/* ---- The first paint, before a module has run: the room's own paper, the room's own serif, and a line that fills
+   without promising a place it cannot know. Pure CSS, no script in the body (a script after the stylesheet link waits
+   for the sheet and would cost the parse), and it is removed by main.js when the shelf's first frame is drawn. */
+#boot {
+  position: fixed;
+  inset: 0;
+  z-index: 9000;
+  display: grid;
+  place-items: center;
+
+  background: #e6e3db;
+  color: #1a1917;
+  transition: opacity 0.34s ease;
+}
+html[data-boot-theme='dark'] #boot { background: #000; color: #f4f4f0; }
+#boot.gone { opacity: 0; pointer-events: none; }
+.boot-in { display: grid; justify-items: center; gap: 13px; }
+.boot-name { margin: 0; font: 400 33px/1 'Folio Serif', Georgia, serif; letter-spacing: 0.01em; }
+.boot-line { display: block; width: 128px; height: 1px; background: currentColor; opacity: 0.16; overflow: hidden; }
+.boot-line i { display: block; width: 38%; height: 100%; background: currentColor; opacity: 0.8; animation: boot-run 1.15s ease-in-out infinite; }
+@keyframes boot-run { from { transform: translateX(-100%); } to { transform: translateX(330%); } }
+.boot-say { margin: 0; font: italic 400 13px/1.3 'Folio Serif', Georgia, serif; opacity: 0.62; }
+.boot-late { margin: 0; max-width: 15em; text-align: center; font: italic 400 13px/1.35 'Folio Serif', Georgia, serif; opacity: 0; animation: boot-show 0s linear 6s forwards; }
+.boot-line { animation: boot-away 0s linear 6s forwards; }
+@keyframes boot-show { to { opacity: 0.62; } }
+@keyframes boot-away { to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .boot-line i { animation: none; width: 100%; } }
+/* ---- Arabic interface: the chrome's Arabic is set in Thmanyah, with Amiri after it and Folio Serif for the Latin, so
+   an Arabic word and an English one can stand on the same line without either of them being wrong. */
+body[data-lang='ar'] .rd,
+body[data-lang='ar'] .rd * {
+  font-family: 'Thmanyah Serif Text', 'Folio Serif', 'Amiri', Georgia, serif;
+}
+body[data-lang='ar'] .rd-quiet,
+body[data-lang='ar'] .rd-k { letter-spacing: 0; }
+body[data-lang='ar'] .rd-sec h3 { line-height: 1.35; }
+/* the month's arrows: the page turns right to left, so the two buttons already stand in the right order, but a chevron
+   drawn for a left-to-right page points the wrong way - it is mirrored here, and only here */
+body[data-lang='ar'] .rd .rd-step svg { transform: scaleX(-1); }
+/* the small "of" that follows the day's figure: its gap is on the left in a left-to-right page, and the figure sits on
+   the other side once the page turns */
+body[data-lang='ar'] .rd .rd-of { margin-left: 0; margin-right: 6px; }
+/* the day's own arrows are characters rather than drawings, and turn the same way the month's do */
+body[data-lang='ar'] .rd .rd-step[data-day-step] { transform: scaleX(-1); }
 </style>
 </head>
 <!-- .s: only on the shelf; .r: only while a book is open. Icons and names: ui.js -->
