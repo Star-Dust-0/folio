@@ -3023,11 +3023,33 @@ body[data-mode='reading'] #empty {
 .cat .w {
   padding: 9px 0;
 }
+.cat .w {
+  min-width: 0;
+}
 .cat .w > b {
-  white-space: normal;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+/* The line under the title: the name gives way first, so the facts after it are never the thing that falls off. A name
+   too long for the row ends on an ellipsis - a cut word, never a bare bracket. */
+/* (specific enough to beat the library row's own rule, which makes the line one clipped run) */
+.rows.books.cat .w > small {
+  display: flex;
+  min-width: 0;
+}
+.rows.books.cat .w > small .au {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.rows.books.cat .w > small .rest {
+  flex: none;
+  white-space: nowrap;
 }
 .cat .state {
   width: 26px;
