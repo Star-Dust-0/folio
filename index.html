@@ -644,6 +644,16 @@ input[type='range'] {
 .rd .rd-sec h3 {
   color: var(--gold-ink, #7a5c22);
 }
+/* ---- the sheet's own ink, on the dark walls too. The rule above pins the day's dark ink for a cream sheet, and cream
+   ink only once the lamp is lit; but on the black wall (data-theme dark) the sheet is dark from the first moment and
+   the lamp is not lit, so every heading, label and value in it was dark on dark - measured 1.09:1. The sheet is dark
+   there, so its words are cream there. ---- */
+body[data-theme='dark'] #panel:not([data-manuscript]) .panel-head,
+body[data-theme='dark'] #panel:not([data-manuscript]) .panel-body,
+body[data-theme='color'] #panel:not([data-manuscript]) .panel-head,
+body[data-theme='color'] #panel:not([data-manuscript]) .panel-body {
+  color: #f4f4f0;
+}
 
 </style>
 </head>
