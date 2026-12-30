@@ -47,3 +47,9 @@ The assets in the newest release are named `Folio-<version>-linux-amd64.deb`, `F
 ## Install on Windows
 
 `Folio-<version>-windows-x64.exe` is the installer. It is not code-signed, so Windows shows a SmartScreen warning the first time it runs: choose "More info", then "Run anyway".
+
+## Credits
+
+Arabic on the reading page is set in **Thmanyah Serif** by Thmanyah: https://font.thmanyah.com/
+
+The three font files are in `fonts/`, byte for byte as published in the contributor's copy (https://github.com/SssiiiSssii1/folio at `d25edc44`). If the local copy is ever missing, the stylesheet falls back to the same files served from jsDelivr at that pinned commit, and then to the bundled Amiri, so the page never drops to a system serif.
