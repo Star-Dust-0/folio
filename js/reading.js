@@ -11,6 +11,7 @@
 
 import * as store from './store.js';
 import { readTo } from './leaves.js';
+import { t } from './strings.js';
 
 const GOAL_KEY = 'folio.goal'; // minutes a day she means to read
 const LAST_READ_KEY = 'folio.lastRead'; // when a page was last read, for the kettle
@@ -300,10 +301,10 @@ export function dateLine(meta) {
 /** A length of time as a reader says it: 8 min, 1 h 12 min. */
 export function spoken(ms) {
   const m = Math.round((ms || 0) / MINUTE);
-  if (m < 1) return ms > 20000 ? 'less than a minute' : 'no minutes yet';
-  if (m < 60) return `${m} min`;
+  if (m < 1) return ms > 20000 ? t('reading.lessThanMinute') : t('reading.noMinutes');
+  if (m < 60) return `${m} ${t('unit.min')}`;
   const h = Math.floor(m / 60);
-  return `${h} h${m % 60 ? ` ${m % 60} min` : ''}`;
+  return `${h} ${t('unit.hour')}${m % 60 ? ` ${m % 60} ${t('unit.min')}` : ''}`;
 }
 
 /** When a page was last read, in ms, or null if never on this device. */
@@ -318,3 +319,25 @@ export function lastRead() {
 
 /** The day of the week, in a letter: M T W … */
 export const weekday = (date) => new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'narrow' });
+
+/**
+ * The best month there has been: the calendar month with the most days read on it. It comes straight out of the day
+ * records, so it is a figure the app can stand behind - a best week swings on one holiday, a month does not.
+ */
+export async function bestMonthDays() {
+  let rows = [];
+  try {
+    rows = await store.allDays();
+  } catch {
+    return { month: '', days: 0 };
+  }
+  const per = new Map();
+  for (const row of rows) {
+    if (!row || !row.date || !readOn(row)) continue;
+    const m = row.date.slice(0, 7);
+    per.set(m, (per.get(m) || 0) + 1);
+  }
+  let best = { month: '', days: 0 };
+  for (const [month, days] of per) if (days > best.days) best = { month, days };
+  return best;
+}
