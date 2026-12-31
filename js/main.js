@@ -2183,11 +2183,11 @@ if ('serviceWorker' in navigator && window.isSecureContext) {
       .then((reg) => {
         const take = () => {
           if (!controlled || loading) return;
-          loading = true;
-          if (app.reader.isOpen || app.reader.phase === 'opening' || (app.ui && app.ui.rec)) app.ui.newBuild();
-          else {
-            try { sessionStorage.setItem('folio.updating', '1'); } catch (e) {}
-            location.reload();
+          // (nothing in flight: the reload is left to controllerchange below, so that the page is served by the
+          //  new worker and gets the new index.html rather than the old one out of the old cache)
+          if (app.reader.isOpen || app.reader.phase === 'opening' || (app.ui && app.ui.rec)) {
+            loading = true;
+            app.ui.newBuild();
           }
         };
         const watch = (worker) => {
