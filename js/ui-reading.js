@@ -548,8 +548,8 @@ function dateInput(ms) {
 /** A day's aim in words: 20 min, 1 h 30 min. */
 function aimWords(minutes) {
   const m = Math.max(0, Math.round(minutes || 0));
-  if (m < 60) return `${m} min`;
-  return `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`;
+  if (m < 60) return `${m}m`;
+  return `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}`;
 }
 
 /** The mihrab: a pointed arch on a plinth, an eight-point star at its crown, the title standing inside it. */
