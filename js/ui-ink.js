@@ -327,7 +327,8 @@ export class InkUI {
   inkName(tool) {
     if (tool === 'eraser') return NAMES.eraser;
     const kind = TOOL_KIND[tool] || 'marker';
-    const name = NAMES[kind] || NAMES.marker;
+    // (the arrow announces as an arrow and the ruler as a ruler: two tools of one kind are still two tools)
+    const name = this.shortName(tool) || NAMES[kind] || NAMES.marker;
     if (inkSettings.get(tool).rgb) return `${name}, her own colour`;
     if (kind === 'pen') return `${name}, ${inkSettings.penColor().name.toLowerCase()}`;
     if (kind === 'pencil') return `${name}, ${inkSettings.pencilColor().name.toLowerCase()}`;
@@ -373,11 +374,7 @@ export class InkUI {
     // visible at a glance rather than looking like a bad highlight
     const said = document.getElementById('tool-name');
     if (said) said.textContent = tool ? this.shortName(tool) : 'Your hand';
-    const mini = document.getElementById('tray-mini-name');
-    if (mini) {
-      mini.textContent = tool ? this.shortName(tool) : '';
-      mini.hidden = !tool;
-    }
+    this.syncMiniName(tool);
     requestAnimationFrame(() => this.placeToolName());
 
     this.syncInkRow();
@@ -385,6 +382,15 @@ export class InkUI {
     $('rb-hand').setAttribute('aria-pressed', String(!tool));
 
     this.syncMini();
+  }
+
+  /** The tool's name at the foot of the page: it belongs to the tool that floats there while the tray is away, so with
+   * the tray showing there is only the one name above it. */
+  syncMiniName(tool = this.app.reader.tool) {
+    const mini = document.getElementById('tray-mini-name');
+    if (!mini) return;
+    mini.textContent = tool ? this.shortName(tool) : '';
+    mini.hidden = !(tool && this.body.dataset.chrome === 'hidden');
   }
 
   /** The tool in hand, at the foot of the page while the tray is away. */
