@@ -1630,7 +1630,13 @@ class App {
     {
       const tools = document.querySelector('.tray-tools');
       if (tools) {
-        const fit = () => tools.toggleAttribute('data-more', tools.scrollWidth > tools.clientWidth + 1);
+        // (the fade is as wide as what is actually hidden: a tool clipped by three pixels must not read as a tool that
+        //  has been greyed out, which is what a fixed 26px fade over a 3px overflow did)
+        const fit = () => {
+          const over = tools.scrollWidth - tools.clientWidth;
+          tools.toggleAttribute('data-more', over > 1);
+          tools.style.setProperty('--more', `${Math.min(26, Math.max(0, over))}px`);
+        };
         fit();
         window.addEventListener('resize', fit);
         tools.addEventListener('scroll', fit, { passive: true });
