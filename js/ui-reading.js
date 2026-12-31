@@ -228,6 +228,7 @@ export class ReadingUI {
   async paintMonthCovers(body) {
     if (!body) return;
     const app = this.app;
+    this.paintCovers(body, app.metas); // the covers on the month's book cards
     for (const slot of [...body.querySelectorAll('.rd-cell-cov[data-cov]')]) {
       let list = [];
       try {
@@ -238,8 +239,8 @@ export class ReadingUI {
       if (!list.length) continue;
       const cell = slot.closest('.rd-cell');
       const room = (cell ? cell.clientWidth : 44) - 8;
-      const w = Math.min(24, Math.max(13, Math.floor((room - 3 * (list.length - 1)) / list.length)));
-      if (room < 26) {
+      const w = Math.min(34, Math.max(18, room));
+      if (room < 18) {
         // (no room for a picture: the book says its name, with the author beside it)
         const b = list[0];
         slot.classList.add('as-text');
@@ -708,7 +709,7 @@ const setCovers = (on) => {
     localStorage.setItem(COVERS_KEY, on ? '1' : '0');
   } catch {}
 };
-const COVER_MIN_MS = 15 * 60000;
+const COVER_MIN_MS = 60000;
 
 /**
  * The minutes and the title kept for one book on one day. A day's record has held the minutes alone since before the
@@ -750,7 +751,7 @@ async function monthView(app, y, m) {
   let readDays = 0;
   let totalMs = 0;
   const written = [];
-  const on = coversOn();
+  const on = true;
   for (let d = 1; d <= last.getDate(); d++) {
     const date = `${prefix}${String(d).padStart(2, '0')}`;
     const rec = byDate.get(date);
@@ -767,37 +768,30 @@ async function monthView(app, y, m) {
     }
     const said = read ? `${mins} ${mins === 1 ? 'minute' : 'minutes'}` : 'nothing read';
     // (a book counts for the calendar once it has held her a quarter of an hour that day)
-    const long = books.filter((b) => b.ms >= COVER_MIN_MS && (b.meta || b.title)).slice(0, 3);
+    const long = books.filter((b) => b.ms >= COVER_MIN_MS && (b.meta || b.title)).slice(0, 1);
     const withCovers = on && long.length ? long : null;
     cells.push(`<button type="button" class="rd-cell${read ? ' read' : ''}${date === today ? ' today' : ''}${withCovers ? ' has-cov' : ''}" data-day="${date}" aria-label="${d} ${esc(name.split(' ')[0])}, ${said}${withCovers ? `, ${withCovers.length} book${withCovers.length === 1 ? '' : 's'} over a quarter of an hour` : ''}">
       <span class="rd-cell-n">${d}</span>
-      <span class="rd-cell-m">${read ? `<i aria-hidden="true"></i>${mins}` : ''}</span>
+      <span class="rd-cell-m">${read ? `${mins}m` : ''}</span>
       ${withCovers ? `<span class="rd-cell-cov" data-cov="${esc(JSON.stringify(long.map((b) => ({ id: b.id, title: (b.meta && b.meta.title) || b.title, by: (b.meta && b.meta.author) || '' }))))}"></span>` : ''}
     </button>`);
   }
   // the grid is ruled to its last row, as a ledger page is: the days the month does not have are ruled too
   const filled = first.getDay() + last.getDate();
   for (let i = filled % 7; i && i < 7; i++) cells.push('<span class="rd-cell blank" aria-hidden="true"></span>');
-  const list = written.length
-    ? written
-        .map((w) => {
-          const what = w.books.length
-            ? w.books
-                .map(
-                  (b) =>
-                    // (a book that has left the library keeps the name it had; the note that it is gone belongs in the
-                    //  small line, never in place of the title)
-                    `<b dir="auto"${b.meta || b.title ? '' : ' class="rd-gone"'}>${esc(b.meta ? b.meta.title : b.title || 'a book since removed')}</b><i class="rd-min">${spoken(b.ms)}</i>`,
-                )
-                .join('<span class="rd-dot">·</span>')
-            : '<i>read, no book named</i>';
-          return `<p class="rd-month-day"><span class="rd-month-n">${w.d}</span><span class="rd-month-what">${what}</span></p>`;
-        })
-        .join('')
-    : '';
-  return `<div class="rd-covers-row">
-      <button type="button" class="rd-covers" data-covers-toggle aria-pressed="${on ? 'true' : 'false'}"><span class="rd-covers-tick" aria-hidden="true"></span>Covers of the books I read</button>
-    </div>
+  // one card for each book read this month, the longest read first
+  const per = new Map();
+  for (const w of written) for (const b of w.books) {
+    const x = per.get(b.id) || { id: b.id, title: (b.meta && b.meta.title) || b.title || 'a book since removed', ms: 0, days: 0 };
+    x.ms += b.ms;
+    x.days++;
+    per.set(b.id, x);
+  }
+  const top = [...per.values()].sort((a, b) => b.ms - a.ms);
+  const cards = top
+    .map((b) => `<li class="rd-card"><span class="rd-cover" data-cover="${esc(b.id)}"></span><span class="rd-card-w"><b dir="auto">${esc(b.title)}</b><small>${spoken(b.ms)} · ${b.days} ${b.days === 1 ? 'day' : 'days'}</small><span class="rd-bar"><i style="width:${Math.max(4, Math.round((100 * b.ms) / top[0].ms))}%"></i></span></span></li>`)
+    .join('');
+  return `<div class="rd-stats"><p><b>${readDays}</b>days read</p><p><b>${spoken(totalMs)}</b>reading</p><p><b>${per.size}</b>books</p></div>
     <div class="rd-month-head">
       <button type="button" class="rd-step" data-month-step="-1" aria-label="The month before">${CHEVRON('M9 3 L3.2 10 L9 17')}</button>
       <p class="rd-month-when">${esc(name)}</p>
@@ -807,12 +801,7 @@ async function monthView(app, y, m) {
       ${letters.map((l) => `<span class="rd-letter" aria-hidden="true">${esc(l)}</span>`).join('')}
       ${cells.join('')}
     </div>
-    ${
-      written.length
-        ? `<p class="rd-line rd-month-sum"><b>${readDays}</b> ${readDays === 1 ? 'day' : 'days'} read<span class="rd-dot">·</span><b>${spoken(totalMs)}</b> in all</p>
-           <div class="rd-month-days">${list}</div>`
-        : `<p class="rd-quiet">No day of this month has reading on it yet.</p>`
-    }`;
+    ${cards ? `<ul class="rd-cards">${cards}</ul>` : '<p class="rd-quiet">Read for a minute and the book shows up here.</p>'}`;
 }
 
 /** One day, opened: how long she read, in which books, and the way to the day before and after. */
@@ -831,7 +820,7 @@ async function dayView(app, date) {
           const gone = !b.meta || !!b.meta.gone;
           const title = (b.meta && b.meta.title) || b.title;
           const when = b.meta && !b.meta.gone ? dateLine(b.meta) : 'no longer on the shelf';
-          return `<div class="rd-day-one"><p class="rd-day-book"><span class="rd-t${title ? '' : ' rd-gone'}" dir="auto">${esc(title || 'a book since removed')}</span><span class="rd-min">${spoken(b.ms)}</span></p>${when ? `<p class="rd-day-dates${gone ? ' rd-gone-line' : ''}">${esc(when)}</p>` : ''}</div>`;
+          return `<div class="rd-day-one"><p class="rd-day-book"><span class="rd-t${title ? '' : ' rd-gone'}" dir="auto">${esc(title || 'a book since removed')}</span><span class="rd-min">${spoken(b.ms)}</span></p></div>`;
         })
         .join('')
     : `<p class="rd-quiet">Nothing recorded in a book that day.</p>`;
