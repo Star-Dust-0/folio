@@ -35,7 +35,7 @@
 :root {
   --bg: #e6e3db;
   --fg: #1a1917;
-  --build: 211;
+  --build: 213;
   --ui: -apple-system, BlinkMacSystemFont, system-ui, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
   --serif: 'Folio Serif', 'Iowan Old Style', Georgia, serif;
   --flag: #d3252e;
@@ -5221,6 +5221,34 @@ body[data-tray='off'] #rb-hide {
   transform: translateY(-6px) scale(0.5);
   transform-origin: 50% 0;
 }
+/* (the cells share the pill: the page group keeps the room it needs, and the tools divide what is left between them
+   evenly, with the same small gap between one and the next - so nothing is glued to its neighbour and nothing overlaps,
+   and there is no hole between the page group and the tools) */
+#tray .tray-nav {
+  flex: 0 0 auto;
+}
+#tray .tray-tools {
+  flex: 1 1 auto;
+  gap: 2px;
+}
+#tray .tray-nav > button,
+#tray .tray-tools > button {
+  flex: 1 1 0;
+  min-width: 0;
+  width: auto;
+}
+#tray #rb-pages {
+  flex: 1.7 1 0;
+  min-width: 44px;
+}
+/* (the name of the tool in hand stands clear above the pill, never across its edge) */
+#tool-name {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--b) + 54px + 16px);
+  transform: translateX(-50%);
+  z-index: 11;
+}
 #tray .tray-tools button[data-tool] {
   flex: 1.35 1 0;
 }
@@ -5324,21 +5352,17 @@ body[data-tray='off'] #rb-hide {
 /* With the reading glass back, the tray carries thirteen controls. On the narrowest phones they no longer fit at a size
    a finger can hit, so the row moves sideways instead of squeezing: every tool stays reachable and nothing is hidden. */
 @media (max-width: 340px) {
-  #tray .tray-row {
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scrollbar-width: none;
+  /* (the narrowest phones: the cells still share the pill rather than being pushed off its edge - only the marks
+     inside them get a little smaller, so each one stays whole in its cell) */
+  #tray button > svg {
+    width: 16px;
+    height: 16px;
   }
-  #tray .tray-row::-webkit-scrollbar {
-    display: none;
-  }
-  #tray .tray-row > button {
-    flex: 0 0 auto;
-    width: 25px;
-    min-width: 25px;
+  #tray .tray-tools {
+    gap: 1px;
   }
   #tray #rb-pages {
-    width: 44px;
-    min-width: 44px;
+    flex: 1.5 1 0;
+    min-width: 40px;
   }
 }
