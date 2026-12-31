@@ -546,6 +546,8 @@ export function handStrokes(notes, aspect = 0.72) {
   const placed = [];
   for (let n of notes || []) {
     if (!n || !String(n.text || '').trim()) continue;
+    // (a snip is shown by its own box round the part of the page it took: it is not written in the margin as well)
+    if (n.snip) continue;
     // A note written before the sheet kept the flag — or one an older build saved with its box never ticked — is still
     // hers and still belongs on the page, so it is written there: down the right margin, where a note that never had a
     // spot of its own can stand without covering the words. (A note saved with the box unticked since is `hand: false`
