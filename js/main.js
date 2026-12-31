@@ -1626,6 +1626,17 @@ class App {
       matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`).addEventListener('change', () => (this.resize(), watch()), { once: true });
     watch();
     document.addEventListener('gesturestart', (e) => e.preventDefault());
+    // (the tray says when it holds more than it can show: the edge fades, so no tool looks cut off)
+    {
+      const tools = document.querySelector('.tray-tools');
+      if (tools) {
+        const fit = () => tools.toggleAttribute('data-more', tools.scrollWidth > tools.clientWidth + 1);
+        fit();
+        window.addEventListener('resize', fit);
+        tools.addEventListener('scroll', fit, { passive: true });
+        new MutationObserver(fit).observe(tools, { childList: true, subtree: true, attributes: true });
+      }
+    }
     document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: false });
     c.addEventListener('contextmenu', (e) => e.preventDefault());
     const input = document.getElementById('file-input');
