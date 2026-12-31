@@ -209,6 +209,19 @@ export class NotesUI {
       this.deleteSelectedNote();
     });
     this.pickedNote = null;
+    // the snips on the page: a thin border round each part of the page one took, and the three things a press offers
+    const snips = document.createElement('div');
+    snips.id = 'snip-marks';
+    snips.hidden = true;
+    document.body.appendChild(snips);
+    this.snipBoxes = snips;
+    const snipMenu = document.createElement('div');
+    snipMenu.id = 'snip-menu';
+    snipMenu.className = 'pop menu';
+    snipMenu.setAttribute('role', 'menu');
+    snipMenu.hidden = true;
+    document.body.appendChild(snipMenu);
+    this.snipMenu = snipMenu;
     this.noteCache = null;
   }
 
@@ -907,6 +920,7 @@ export class NotesUI {
   /** The page it is on, and the panel, show it as it is now. */
   afterNotesChanged(page) {
     this.placeNoteDots();
+    this.placeSnips();
     this.syncHand();
     if (this.panelMode === 'book') {
       const box = this.panelBody && this.panelBody.querySelector('[data-pane="notes"]');
@@ -1143,6 +1157,8 @@ export class NotesUI {
       // (a note written in the margin is its own mark on the page: the writing is there to be seen, and a second mark
       //  over it would only cover it. It is still in the notes tab, one tap from its page.)
       if (n.hand) return;
+      // (a snip draws its own box round the part of the page it took: that box is its mark)
+      if (n.snip) return;
       const u = 0.945;
       const v = n.u == null ? 0.07 : (n.v ?? 0.5);
       const q = r.pagePx(n.page, u, v);
@@ -1154,6 +1170,96 @@ export class NotesUI {
     dots.innerHTML = parts.join('');
     for (const b of dots.querySelectorAll('[data-note]')) b.addEventListener('click', () => this.openNote(here[+b.dataset.note]));
     this.syncNoteBadge();
+  }
+
+  /** Every snip on the pages in view, as a thin bordered box round the part of the page it took. The box is the mark:
+   *  pressing it offers the three things she asked for, and nothing else. */
+  async placeSnips() {
+    const box = this.snipBoxes;
+    if (!box) return;
+    const r = this.app.reader;
+    if (!r.isOpen || r.phase !== 'reading' || !r.meta) {
+      box.hidden = true;
+      return;
+    }
+    const list = (await this.writtenNotes(r.meta.id)).filter((n) => n && n.snip && n.snip.x1 > n.snip.x0);
+    if (!r.isOpen || !r.meta) return;
+    const pages = r.solo ? [r.pageHere()] : Object.values(r.spreadPages()).filter(Boolean);
+    const here = list.filter((n) => pages.includes(n.page));
+    if (!here.length) {
+      box.hidden = true;
+      box.textContent = '';
+      box.dataset.key = '';
+      return;
+    }
+    box.hidden = false;
+    const key = `${r.meta.id}|${pages.join(',')}|${here.length}|${r.zoom.toFixed(3)}|${r.pan.x.toFixed(2)},${r.pan.y.toFixed(2)}|${r.side}`;
+    if (box.dataset.key === key) return;
+    box.dataset.key = key;
+    const parts = [];
+    here.forEach((n, i) => {
+      const { x0, y0, x1, y1 } = n.snip;
+      const pts = [[x0, 1 - y0], [x1, 1 - y0], [x0, 1 - y1], [x1, 1 - y1]].map(([u, v]) => r.pagePx(n.page, u, v));
+      if (pts.some((q) => !q)) return;
+      const ax = Math.min(...pts.map((q) => q[0]));
+      const ay = Math.min(...pts.map((q) => q[1]));
+      const bx = Math.max(...pts.map((q) => q[0]));
+      const by = Math.max(...pts.map((q) => q[1]));
+      if (bx - ax < 8 || by - ay < 8) return;
+      parts.push(`<button type="button" data-snip="${i}" style="left:${Math.round(ax)}px;top:${Math.round(ay)}px;width:${Math.round(bx - ax)}px;height:${Math.round(by - ay)}px" aria-label="${esc(`A snip on page ${r.pageName(n.page)}`)}"></button>`);
+    });
+    box.innerHTML = parts.join('');
+    for (const b of box.querySelectorAll('[data-snip]')) b.addEventListener('click', () => this.openSnipMenu(here[+b.dataset.snip]));
+  }
+
+  /** What a press on a snip's box offers: delete it, add a note to it, or edit it. */
+  openSnipMenu(n) {
+    const menu = this.snipMenu;
+    if (!menu || !n) return;
+    const r = this.app.reader;
+    this.snipPicked = n;
+    menu.innerHTML = `
+      <button type="button" data-snip-do="note">Add a note</button>
+      <button type="button" data-snip-do="edit">Edit</button>
+      <button type="button" data-snip-do="del">Delete</button>`;
+    menu.hidden = false;
+    const at = r && r.pagePx ? r.pagePx(n.page, (n.snip.x0 + n.snip.x1) / 2, 1 - (n.snip.y0 + n.snip.y1) / 2) : null;
+    const W = window.innerWidth;
+    const H = window.innerHeight;
+    menu.style.left = `${Math.round(clamp((at ? at[0] : W / 2) - 60, 8, W - 148))}px`;
+    menu.style.top = `${Math.round(clamp((at ? at[1] : H / 2) + 14, 8, H - 150))}px`;
+    const shut = (e) => {
+      if (e && e.target && menu.contains(e.target)) return;
+      menu.hidden = true;
+      document.removeEventListener('pointerdown', shut, true);
+    };
+    setTimeout(() => document.addEventListener('pointerdown', shut, true), 0);
+    menu.onclick = (e) => {
+      const b = e.target.closest('[data-snip-do]');
+      if (!b) return;
+      shut();
+      this.snipAction(b.dataset.snipDo, n);
+    };
+  }
+
+  /** One of the three: the note's own words, or the snip going. */
+  async snipAction(what, n) {
+    const r = this.app.reader;
+    if (!n || !r || !r.meta) return;
+    if (what === 'del') {
+      await store.deleteNote(n.id);
+      for (const v of voiceIdsOf(n)) await store.deleteVoice(v).catch(() => {});
+      this.forgetNotes();
+      this.afterNotesChanged(n.page);
+      this.toast('Snip deleted', 1600);
+      return;
+    }
+    // (a note about the snip, or the snip's own words: the same sheet, opened on what is there)
+    this.openNote(n);
+    if (what === 'note') {
+      const t = $('note-text');
+      if (t) setTimeout(() => { t.focus(); t.setSelectionRange(t.value.length, t.value.length); }, 60);
+    }
   }
 
   /** The written notes of a book, as rows in the Notes tab (ui-book.js puts them above the highlights). */
