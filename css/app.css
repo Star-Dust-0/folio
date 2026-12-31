@@ -35,7 +35,7 @@
 :root {
   --bg: #e6e3db;
   --fg: #1a1917;
-  --build: 202;
+  --build: 203;
   --ui: -apple-system, BlinkMacSystemFont, system-ui, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
   --serif: 'Folio Serif', 'Iowan Old Style', Georgia, serif;
   --flag: #d3252e;
@@ -414,7 +414,7 @@ body[data-mode='shelf'] #bar-name {
   display: none;
 }
 .tray-tools[data-more] {
-  mask-image: linear-gradient(to right, #000 calc(100% - 26px), transparent 100%);
+  mask-image: linear-gradient(to right, #000 calc(100% - var(--more, 26px)), transparent 100%);
 }
 #tray::-webkit-scrollbar {
   display: none;
