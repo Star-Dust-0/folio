@@ -1021,9 +1021,11 @@ export class NotesUI {
         if (key) day = key;
         return (
           head +
-          `<li class="written"><button type="button" class="w" data-note-open="${esc(n.id)}">
+          `<li class="written${n.snip ? ' snip' : ''}"><button type="button" class="w" data-note-open="${esc(n.id)}">
+            ${n.snip && n.img ? `<img class="snip-img" src="${esc(n.img)}" alt="" draggable="false">` : ''}
+            ${n.snip && n.title ? `<b class="snip-title" dir="auto">${esc(n.title)}</b>` : ''}
             ${n.quote ? `<q dir="auto">${esc(n.quote.length > 160 ? n.quote.slice(0, 157) + '…' : n.quote)}</q>` : ''}
-            <span class="t" dir="auto">${n.hand ? ICON.mark + ' ' : ''}${voiceIdsOf(n).length ? ICON.voice + ' ' : ''}${esc(n.text)}</span>
+            <span class="t" dir="auto">${n.hand ? ICON.mark + ' ' : ''}${voiceIdsOf(n).length ? ICON.voice + ' ' : ''}${esc(n.snip && n.text === '✂️' ? '' : n.text)}</span>
             <span class="n">${esc(r.isOpen ? r.pageName(n.page) : n.page)}</span><span class="when">${whenMade(n.madeAt)}</span></button></li>`
         );
       })
