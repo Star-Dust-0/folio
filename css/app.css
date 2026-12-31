@@ -396,6 +396,31 @@ body[data-mode='shelf'] #bar-name {
   margin: 0 8px;
   clip-path: inset(-50px 0 0 0);
 }
+/* the tray holds every tool: the row of tools moves sideways inside the pill rather than dropping the last one, and
+   its right edge fades so the row reads as "there is more" rather than as a tool that has been cut off */
+#tray {
+  overflow: hidden;
+  touch-action: none;
+}
+.tray-tools {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.tray-tools::-webkit-scrollbar {
+  display: none;
+}
+.tray-tools[data-more] {
+  mask-image: linear-gradient(to right, #000 calc(100% - 26px), transparent 100%);
+}
+#tray::-webkit-scrollbar {
+  display: none;
+}
+#tray > * {
+  flex: none;
+}
 .tray-tools button {
   position: relative;
   width: 50px;
@@ -4979,3 +5004,18 @@ body[data-theme='light'] #tray-mini-name {
 .rd-card-w small { display: block; font-size: 13px; opacity: 0.65; }
 .rd-bar { display: block; height: 6px; margin-top: 8px; border-radius: 3px; background: #eee4cf; overflow: hidden; }
 .rd-bar i { display: block; height: 100%; border-radius: 3px; background: #9a6b3f; }
+
+/* a snip in the notes list: its picture, at the width of the row, and the name she gave it */
+.written .snip-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 0 0 8px;
+  border-radius: 8px;
+  background: #efe6d3;
+}
+.written .snip-title {
+  display: block;
+  font-weight: 500;
+  margin-bottom: 2px;
+}
