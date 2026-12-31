@@ -2201,14 +2201,27 @@ if ('serviceWorker' in navigator && window.isSecureContext) {
             app.ui.newBuild();
           }
         };
+        const nudge = (worker) => {
+          // (a worker that finishes installing but never takes over would leave her on the old build for good: ask it
+          // to skip the wait, and if it is still sitting there seconds later, drop the registration and come back clean)
+          if (!worker || worker.state !== 'installed' || !navigator.serviceWorker.controller) return;
+          worker.postMessage({ type: 'SKIP_WAITING' });
+          setTimeout(() => {
+            if (loading || reg.waiting !== worker) return;
+            if (app.reader.isOpen || app.reader.phase === 'opening' || (app.ui && app.ui.rec)) return;
+            reg.unregister().then(() => location.reload()).catch(() => {});
+          }, 4000);
+        };
         const watch = (worker) => {
           if (!worker) return;
           worker.addEventListener('statechange', () => {
+            if (worker.state === 'installed') nudge(worker);
             if (worker.state === 'activated') take();
           });
         };
         reg.addEventListener('updatefound', () => watch(reg.installing));
         watch(reg.waiting);
+        if (reg.waiting) nudge(reg.waiting);
         const check = () => reg.update().catch(() => {});
         check();
         // (an iOS home-screen app is usually woken, not navigated: ask again whenever it comes back to the front)
