@@ -1314,9 +1314,11 @@ export class NotesUI {
     if (!menu || !n) return;
     const r = this.app.reader;
     this.snipPicked = n;
+    // (the three things she asked for; and, only when the picture never came, a way to ask for it again)
     menu.innerHTML = `
       <button type="button" data-snip-do="note">Add a note</button>
       <button type="button" data-snip-do="edit">Edit</button>
+      ${n.img ? '' : '<button type="button" data-snip-do="pic">Make the picture</button>'}
       <button type="button" data-snip-do="del">Delete</button>`;
     menu.hidden = false;
     const at = r && r.pagePx ? r.pagePx(n.page, (n.snip.x0 + n.snip.x1) / 2, 1 - (n.snip.y0 + n.snip.y1) / 2) : null;
@@ -1342,6 +1344,10 @@ export class NotesUI {
   async snipAction(what, n) {
     const r = this.app.reader;
     if (!n || !r || !r.meta) return;
+    if (what === 'pic') {
+      window.folio.snip?.pictureFor?.(n, true);
+      return;
+    }
     if (what === 'del') {
       await store.deleteNote(n.id);
       for (const v of voiceIdsOf(n)) await store.deleteVoice(v).catch(() => {});
