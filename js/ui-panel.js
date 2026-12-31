@@ -71,6 +71,7 @@ export class PanelUI {
     const inside = this.app.tabbing;
     this.closePopovers();
     this.panelMode = mode;
+    this.panelBody.classList.remove('rd-body'); // the reading page's cream paper must not stay under other lists
     this.panel.toggleAttribute('data-manuscript', mode === 'reading'); // (the reading page is a page of a manuscript)
     this.panel.dataset.side = mode === 'index' || mode === 'book' || mode === 'bin' ? 'left' : 'right';
     this.panel.setAttribute('aria-label', name || 'About this book');
