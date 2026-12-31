@@ -41,6 +41,8 @@ export const ICON = {
   open: svg(`<path d="M12 18.6c-2.3-1.4-5-1.7-8.2-1.2V6.8c3.2-.5 5.9-.2 8.2 1.2 2.3-1.4 5-1.7 8.2-1.2v10.6c-3.2-.5-5.9-.2-8.2 1.2zM12 8v10.6"/>`),
   loupe: svg('<circle cx="10.4" cy="10.4" r="6.2"/><path d="M15 15l5.2 5.2"/>'),
   // (a lens over a letter, not the loupe that stands for a search)
+  // the tray's own hide control: a pair of glasses, not a lens, so it never reads as the reading glass
+  glasses: svg('<circle cx="7.2" cy="13.2" r="3.7"/><circle cx="16.8" cy="13.2" r="3.7"/><path d="M10.9 12.8c.7-.6 1.5-.6 2.2 0M3.5 12.5 2.3 10.6M20.5 12.5 21.7 10.6"/>'),
   glass: svg('<circle cx="11" cy="10.6" r="7.3"/><path d="M16.4 15.9l4.2 4.4M8.2 13.7l2.8-6.6 2.8 6.6M9.1 11.7h3.8"/>'),
   copy: svg('<rect x="8.6" y="8.4" width="11.2" height="12" rx="1.8"/><path d="M5.8 15.6H5.2A1.4 1.4 0 0 1 3.8 14.2V5a1.4 1.4 0 0 1 1.4-1.4h8.6A1.4 1.4 0 0 1 15.2 5v.6"/>'),
   pages: svg('<path d="M4.4 4.2h6v7h-6zM13.6 4.2h6v7h-6zM4.4 13.6h6v6.6h-6zM13.6 13.6h6v6.6h-6z"/>'),
@@ -76,6 +78,23 @@ export const ICON = {
   steady: svg('<path d="M3 12c.9-4.4 1.9-4.4 2.8 0s1.9 4.2 2.8 0 1.6-2.6 2.5-1.2c.7 1.1 1.4 1.2 2.5 1.2H21"/>'),
   lampLeft: svg(`<path d="${BOOK}"/>${dot(5.6, 4.9, 2.1)}`),
   lampRight: svg(`<path d="${BOOK}"/>${dot(18.4, 4.9, 2.1)}`),
+  // The tray's pictures: drawn in the register of her own tool sheet - filled forms with a light on them, not line
+  // signs - so the book, the camera, the writing hand and the microphone sit beside the pens as one set.
+  bookPic: svg('<path d="M6.4 3.8h8.4a2 2 0 0 1 2 2v12.4a2 2 0 0 1-2 2H6.4z" fill="currentColor" stroke="none"/><path d="M6.4 3.8H4.9a1.5 1.5 0 0 0-1.5 1.5v13.4a1.5 1.5 0 0 0 1.5 1.5h1.5z" fill="currentColor" stroke="none" opacity=".5"/><path d="M8.6 7.6h4.2M8.6 10.4h4.2M8.6 13.2h2.6" stroke="#fff" stroke-width="1.15" opacity=".62"/>'),
+  cameraPic: svg('<rect x="2.9" y="7.2" width="18.2" height="11.8" rx="2.6" fill="currentColor" stroke="none"/><path d="M8.5 7.2 9.9 4.4h4.2l1.4 2.8z" fill="currentColor" stroke="none"/><circle cx="12" cy="13.1" r="3.6" fill="#fff" stroke="none" opacity=".92"/><circle cx="12" cy="13.1" r="1.9" fill="currentColor" stroke="none"/><circle cx="17.4" cy="9.8" r=".85" fill="#fff" stroke="none" opacity=".8"/>'),
+  writePic: svg('<path d="M4.2 19.6h15.6" stroke="currentColor" stroke-width="1.6"/><path d="M6.4 15.9 15.6 6.7a1.9 1.9 0 0 1 2.7 2.7l-9.2 9.2-3.9.9z" fill="currentColor" stroke="none"/><path d="M14.4 8l2.6 2.6" stroke="#fff" stroke-width="1.2" opacity=".6"/><path d="M6.2 12.4c-1.5.6-2.4 1.9-2.4 3.6 0 1.1.4 2 1.2 2.8" stroke="currentColor" stroke-width="1.5" opacity=".55"/>'),
+  micPic: svg('<rect x="9.1" y="2.9" width="5.8" height="10.2" rx="2.9" fill="currentColor" stroke="none"/><path d="M6.3 11.5a5.7 5.7 0 0 0 11.4 0" stroke="currentColor" stroke-width="1.7" fill="none"/><path d="M12 17.2v3.3M9 20.7h6" stroke="currentColor" stroke-width="1.7"/><path d="M10.9 5.4v3.4" stroke="#fff" stroke-width="1.1" opacity=".55"/>'),
+  // the shapes a tool can lay: a free line, an arrow, a ruled straight line
+  wobble: svg('<path d="M3.8 14.8c2.4-4.6 4.2-4.8 5.8-.6s3.2 4 5.8-.4c.8-1.4 1.7-2.2 3-2.6"/>'),
+  arrowShape: svg('<path d="M4.2 18.8 19.4 6"/><path d="M13.6 5.4 19.8 5.8 19.2 12"/>'),
+  rule: svg('<path d="M3.6 17.4 16.4 4.6a1.7 1.7 0 0 1 2.4 0l.6.6a1.7 1.7 0 0 1 0 2.4L6.6 20.4H3.6z"/><path d="M8.4 15.6l1.5 1.5M11.4 12.6l1.5 1.5"/>'),
+  // the tools in the tray, drawn as marks and not as photographs: one family, one optical size, so a 21px cell still
+  // says which tool it is. The pen is a nib; the pencil a sharpened body with its ferrule; the highlighter a chisel tip
+  // under a wide body; the eraser a block with a lifted corner.
+  pen: svg('<path d="M12 3.4 15.2 11.6 12 20.6 8.8 11.6z"/><path d="M12 11.9v3.7"/>'),
+  pencil: svg('<path d="M4.4 19.6l1.2-4.2L14.8 6.2a1.9 1.9 0 0 1 2.7 2.7L8.3 18.2z"/><path d="M13.4 7.5l2.9 2.9"/><path d="M5.6 15.4l3 3"/>'),
+  marker: svg('<path d="M8.6 20.6 10 15.6h4l1.4 5z"/><path d="M10 15.6V6.6h4v9"/><path d="M9.4 6.6h5.2"/>'),
+  eraser: svg('<path d="M4.6 15.8 11 9.4a1.8 1.8 0 0 1 2.5 0l3.1 3.1a1.8 1.8 0 0 1 0 2.5L12 19.6H8z"/><path d="M8.2 12.2l5.6 5.6"/><path d="M4.6 19.6h14.8"/>'),
   chisel: svg('<path d="M6.2 17.5 13.6 6.5h4.2L10.4 17.5z" fill="currentColor"/>'),
   round: svg('<circle cx="12" cy="12" r="5" fill="currentColor"/>'),
 };
