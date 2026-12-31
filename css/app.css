@@ -35,7 +35,7 @@
 :root {
   --bg: #e6e3db;
   --fg: #1a1917;
-  --build: 207;
+  --build: 209;
   --ui: -apple-system, BlinkMacSystemFont, system-ui, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
   --serif: 'Folio Serif', 'Iowan Old Style', Georgia, serif;
   --flag: #d3252e;
@@ -5113,7 +5113,7 @@ body[data-theme='light'] #tray-mini-name {
   min-width: 0;
 }
 /* the glasses: beside the pill, in the band it already occupies, never over the page's text */
-#rb-mag {
+#rb-hide {
   position: fixed;
   padding: 0;
   min-width: 0;
@@ -5132,12 +5132,12 @@ body[data-theme='light'] #tray-mini-name {
   opacity: 0.55;
   transition: opacity 0.2s ease;
 }
-#rb-mag svg {
+#rb-hide svg {
   width: 17px;
   height: 17px;
 }
-#rb-mag:hover,
-#rb-mag[aria-pressed='true'] {
+#rb-hide:hover,
+#rb-hide[aria-pressed='true'] {
   opacity: 0.95;
 }
 body[data-tray='off'] #tray {
@@ -5146,7 +5146,7 @@ body[data-tray='off'] #tray {
   transform: translate(-50%, 12px);
 }
 /* (the older per-button widths and min-widths would keep the arrows from taking their share, so they go) */
-#tray :is(#rb-undo, #rb-redo, #rb-bookmark, #rb-prev, #rb-next, #rb-mag) {
+#tray :is(#rb-undo, #rb-redo, #rb-bookmark, #rb-prev, #rb-next, #rb-mag, #rb-hide) {
   width: auto;
   min-width: 0;
 }
@@ -5159,7 +5159,7 @@ body[data-tray='off'] #tray {
   background: none;
 }
 /* (with the tray away, the glasses is the only way back: it comes up a little, and stays in the same place) */
-body[data-tray='off'] #rb-mag {
+body[data-tray='off'] #rb-hide {
   opacity: 0.85;
 }
 /* Her artwork stays: the pens, the pencil, the marker and the eraser are drawn as they were. What was wrong was the
@@ -5255,4 +5255,45 @@ body[data-tray='off'] #rb-mag {
 }
 #tray .tray-tools canvas {
   transform: translateY(-4px) scale(0.44);
+}
+/* On a phone the reading bar holds more buttons than the screen is wide. It scrolls sideways rather than dropping one
+   off the edge: every control stays reachable, and the bar itself looks exactly as it did. */
+@media (max-width: 460px) {
+  .cap {
+    min-width: 0;
+    max-width: calc(50vw - 6px);
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .cap::-webkit-scrollbar {
+    display: none;
+  }
+  .cap .ib,
+  .cap > * {
+    flex: 0 0 auto;
+  }
+}
+/* With the reading glass back, the tray carries thirteen controls. On the narrowest phones they no longer fit at a size
+   a finger can hit, so the row moves sideways instead of squeezing: every tool stays reachable and nothing is hidden. */
+@media (max-width: 340px) {
+  #tray .tray-row {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  #tray .tray-row::-webkit-scrollbar {
+    display: none;
+  }
+  #tray .tray-row > button {
+    flex: 0 0 auto;
+    width: 25px;
+    min-width: 25px;
+  }
+  #tray #rb-pages {
+    width: 44px;
+    min-width: 44px;
+  }
 }
