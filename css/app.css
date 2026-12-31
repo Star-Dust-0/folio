@@ -35,7 +35,7 @@
 :root {
   --bg: #e6e3db;
   --fg: #1a1917;
-  --build: 210;
+  --build: 211;
   --ui: -apple-system, BlinkMacSystemFont, system-ui, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
   --serif: 'Folio Serif', 'Iowan Old Style', Georgia, serif;
   --flag: #d3252e;
@@ -2977,17 +2977,22 @@ body[data-mode='reading'] #empty {
   gap: 6px;
   margin: 8px 0 0 27px;
 }
-.margin-size button {
-  padding: 6px 12px;
-  border-radius: 9px;
-  background: var(--fill);
+.margin-size {
+  align-items: center;
+}
+.margin-size input[type='range'] {
+  flex: 1;
+  min-width: 0;
+  height: 26px;
+  margin: 0;
+  accent-color: var(--text);
+}
+.margin-size .size-said {
+  flex: 0 0 auto;
+  min-width: 54px;
   font: 400 13px/1 var(--ui);
   color: var(--text2);
-}
-.margin-size button[aria-pressed='true'] {
-  background: var(--fill2);
-  color: var(--text);
-  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.12);
+  text-align: right;
 }
 #note-sheet .sheet-in {
   max-height: 86vh;
