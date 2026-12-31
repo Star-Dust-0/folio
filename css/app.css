@@ -418,9 +418,7 @@ body[data-mode='shelf'] #bar-name {
 #tray::-webkit-scrollbar {
   display: none;
 }
-#tray > * {
-  flex: none;
-}
+
 .tray-tools button {
   position: relative;
   width: 50px;
