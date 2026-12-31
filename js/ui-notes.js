@@ -78,7 +78,8 @@ export class NotesUI {
             <button type="button" data-where="tap">Where I tap</button><button type="button" data-where="free">Above the word I pick</button><button type="button" data-where="right">Right margin</button><button type="button" data-where="left">Left margin</button>
           </div>
           <div class="margin-size" id="note-size" role="group" aria-label="How large" hidden>
-            <button type="button" data-size="s">Small</button><button type="button" data-size="m">Medium</button><button type="button" data-size="l">Large</button>
+            <input type="range" id="note-size-range" min="0" max="2" step="1" value="0" aria-label="How large" aria-valuetext="Small">
+            <span class="size-said" id="note-size-said" aria-hidden="true">Small</span>
           </div>
           <div class="margin-ink" id="note-ink" role="group" aria-label="Ink colour" hidden></div>
         </div>
@@ -167,12 +168,21 @@ export class NotesUI {
           });
         }
       }
-      sizeRow.addEventListener('click', (e) => {
-        const b = e.target.closest('[data-size]');
-        if (!b) return;
-        this.handSize = b.dataset.size;
-        for (const x of sizeRow.querySelectorAll('[data-size]')) x.setAttribute('aria-pressed', String(x === b));
-      });
+      // (one slider, and it stops where the app's own sizes are: small, medium, large. Nothing between them.)
+      const range = $('note-size-range');
+      const SIZE_STOPS = ['s', 'm', 'l'];
+      const SIZE_SAID = { s: 'Small', m: 'Medium', l: 'Large' };
+      this.sizeRange = range;
+      if (range) {
+        range.addEventListener('input', () => {
+          const i = Math.max(0, Math.min(2, Math.round(+range.value || 0)));
+          if (+range.value !== i) range.value = String(i);
+          this.handSize = SIZE_STOPS[i];
+          range.setAttribute('aria-valuetext', SIZE_SAID[this.handSize]);
+          const said = $('note-size-said');
+          if (said) said.textContent = SIZE_SAID[this.handSize];
+        });
+      }
     }
     const noteBtn = $('rb-note');
     if (noteBtn) {
@@ -707,7 +717,16 @@ export class NotesUI {
       if ($('note-point-row')) $('note-point-row').hidden = true;
       this.handArrow = d.handArrow || null;
       if ($('note-point')) $('note-point').checked = !!d.handArrow || !!this.handPointer;
-      for (const x of $('note-size').querySelectorAll('[data-size]')) x.setAttribute('aria-pressed', String(x.dataset.size === this.handSize));
+      {
+        const i = this.handSize === 'l' ? 2 : this.handSize === 'm' ? 1 : 0;
+        const range = $('note-size-range');
+        if (range) {
+          range.value = String(i);
+          range.setAttribute('aria-valuetext', i === 2 ? 'Large' : i === 1 ? 'Medium' : 'Small');
+        }
+        const said = $('note-size-said');
+        if (said) said.textContent = i === 2 ? 'Large' : i === 1 ? 'Medium' : 'Small';
+      }
       for (const x of $('note-where').querySelectorAll('[data-where]')) x.setAttribute('aria-pressed', String(x.dataset.where === this.handWhere));
     }
     $('note-del').hidden = !d.id;
