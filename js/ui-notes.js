@@ -339,23 +339,114 @@ export class NotesUI {
     el.hidden = !text;
   }
 
-  /** The recordings of this note, one row each: play, how long, its name, share, remove. */
+  /** The recordings of this note, each as the card she drew: the picture of the passage, the player with its wave and
+   *  how long it runs, then the words. */
   renderVoices() {
     const box = $('note-voices');
     if (!box) return;
     const list = this.voices || [];
     box.hidden = !list.length;
-    box.innerHTML = list
-      .map(
-        (v, i) => `<div class="voice-row">
-          <button type="button" class="ib voice-play" data-voice-play="${i}" aria-label="${v.playing ? 'Pause' : 'Play this recording'}" aria-pressed="${!!v.playing}">${v.playing ? PAUSE : ICON.play}</button>
-          <span class="voice-ms">${mmss(v.ms)}</span>
-          <span class="voice-name" dir="auto">${esc(this.voiceTitle(v))}</span>
-          <button type="button" class="ib" data-voice-share="${i}" aria-label="Share this recording">${ICON.share}</button>
-          <button type="button" class="ib" data-voice-del="${i}" aria-label="Remove this recording">${ICON.close}</button>
-        </div>`,
-      )
-      .join('');
+    box.innerHTML = list.map((v, i) => this.voiceCard(v, i)).join('');
+    list.forEach((v, i) => this.fillWave(v, i));
+  }
+
+  /** The tags in a note's words: a #word and a [[word]] are the same thing to her, so each is one pill, written as she
+   *  wrote it. */
+  tagsOf(text) {
+    const t = String(text || '');
+    const out = [];
+    const seen = new Set();
+    for (const m of t.matchAll(/#([\p{L}\p{N}_-]+)|\[\[([^\]]+)\]\]/gu)) {
+      const raw = m[0];
+      if (seen.has(raw)) continue;
+      seen.add(raw);
+      out.push(raw);
+    }
+    return out;
+  }
+
+  /** One card. dir=auto on the words, so an Arabic note reads right to left and a Latin one left to right. */
+  voiceCard(v, i) {
+    const d = this.editing || {};
+    const page = v.page != null ? v.page : d.page;
+    const pageName = this.app.reader && this.app.reader.isOpen ? this.app.reader.pageName(page) : String(page == null ? '' : page);
+    const label = (d.title || '').trim() || 'Voice note';
+    const pic = d.snip && d.img ? d.img : null;
+    const quote = !pic && (d.quote || '');
+    const said = (d.text || '').trim();
+    const tags = this.tagsOf(said);
+    // (the card reads the way her note reads: an Arabic note puts the player on the right and the words right to left)
+    const rtl = /[\u0591-\u07FF\uFB1D-\uFDFF\uFE70-\uFEFF]/.test(said);
+    return `<div class="voice-card" data-voice-card="${i}" dir="${rtl ? 'rtl' : 'ltr'}">
+      <div class="vc-head"><span class="vc-label" dir="auto">${esc(label)}</span><span class="vc-page">Page ${esc(pageName)}</span></div>
+      ${pic ? `<img class="vc-pic" src="${esc(pic)}" alt="" draggable="false">` : quote ? `<div class="vc-quote" dir="auto">${esc(quote)}</div>` : ''}
+      <div class="vc-player">
+        <button type="button" class="vc-play" data-voice-play="${i}" aria-label="${v.playing ? 'Pause this recording' : 'Play this recording'}" aria-pressed="${!!v.playing}">${v.playing ? PAUSE : ICON.play}</button>
+        <div class="vc-wave" data-voice-wave="${i}" aria-hidden="true"></div>
+        <span class="vc-ms">${mmss(v.ms)}</span>
+      </div>
+      ${said ? `<div class="vc-text" dir="auto">${esc(said)}</div>` : ''}
+      ${tags.length ? `<div class="vc-tags">${tags.map((t) => `<span class="vc-tag" dir="auto">${esc(t)}</span>`).join('')}</div>` : ''}
+      <div class="vc-tools">
+        <button type="button" class="ib" data-voice-share="${i}" aria-label="Share this recording">${ICON.share}</button>
+        <button type="button" class="ib" data-voice-del="${i}" aria-label="Remove this recording">${ICON.close}</button>
+      </div>
+    </div>`;
+  }
+
+  /** The bars of a recording: worked out from the sound itself, once, and kept on it while the sheet is open. */
+  async fillWave(v, i) {
+    const wave = document.querySelector(`[data-voice-wave="${i}"]`);
+    if (!wave) return;
+    // (as many bars as fit the card: a bar and its gap are seven pixels)
+    const N = Math.max(12, Math.floor((wave.clientWidth + 3) / 7));
+    let peaks = v.peaks;
+    if (!peaks && v.blob) {
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) {
+          const ctx = new AC();
+          const buf = await ctx.decodeAudioData(await v.blob.arrayBuffer());
+          const data = buf.getChannelData(0);
+          const step = Math.max(1, Math.floor(data.length / N));
+          peaks = [];
+          for (let k = 0; k < N; k++) {
+            let peak = 0;
+            for (let j = k * step; j < Math.min(data.length, (k + 1) * step); j += 8) peak = Math.max(peak, Math.abs(data[j]));
+            peaks.push(peak);
+          }
+          const top = Math.max(0.001, ...peaks);
+          peaks = peaks.map((p) => Math.max(0.12, p / top));
+          v.peaks = peaks;
+          ctx.close && ctx.close();
+        }
+      } catch {}
+    }
+    const bars = peaks && peaks.length ? this.resample(peaks, N) : new Array(N).fill(0.25);
+    wave.innerHTML = bars.map((h) => `<span style="height:${Math.round(4 + h * 26)}px"></span>`).join('');
+    this.paintWave(i, v.playing && this.audioEl && this.audioEl.duration ? this.audioEl.currentTime / this.audioEl.duration : 0);
+  }
+
+  /** The same shape in a different number of bars, so the wave keeps its proportions whatever the card's width. */
+  resample(peaks, n) {
+    const out = [];
+    for (let k = 0; k < n; k++) {
+      const a = Math.floor((k * peaks.length) / n);
+      const b = Math.max(a + 1, Math.floor(((k + 1) * peaks.length) / n));
+      let top = 0;
+      for (let j = a; j < b && j < peaks.length; j++) top = Math.max(top, peaks[j]);
+      out.push(top || 0.12);
+    }
+    return out;
+  }
+
+  /** How much of it has been heard: the bars behind the playhead are drawn out. */
+  paintWave(i, frac) {
+    const wave = document.querySelector(`[data-voice-wave="${i}"]`);
+    if (!wave) return;
+    const bars = [...wave.children];
+    const n = Math.round(bars.length * Math.max(0, Math.min(1, frac || 0)));
+    bars.forEach((b, k) => b.classList.toggle('on', k < n));
   }
 
   /** One at a time, as a notes app plays them. */
@@ -378,6 +469,11 @@ export class NotesUI {
     }
     if (!v.url) v.url = URL.createObjectURL(v.blob);
     this.audioEl.src = v.url;
+    const at = i;
+    this.audioEl.ontimeupdate = () => {
+      const dur = this.audioEl.duration || (v.ms || 0) / 1000 || 1;
+      this.paintWave(at, this.audioEl.currentTime / dur);
+    };
     this.audioEl.play().catch(() => {});
     v.playing = true;
     this.renderVoices();
