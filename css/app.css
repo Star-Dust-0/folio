@@ -35,7 +35,7 @@
 :root {
   --bg: #e6e3db;
   --fg: #1a1917;
-  --build: 203;
+  --build: 207;
   --ui: -apple-system, BlinkMacSystemFont, system-ui, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
   --serif: 'Folio Serif', 'Iowan Old Style', Georgia, serif;
   --flag: #d3252e;
@@ -393,22 +393,51 @@ body[data-mode='shelf'] #bar-name {
 /* the tools stand in the tray, points up; the one in hand is drawn out of it */
 .tray-tools {
   display: flex;
-  height: 62px;
-  margin: 0 8px;
-  clip-path: inset(-50px 0 0 0);
+  height: 56px;
+  margin: 0 6px;
 }
-/* the tray holds every tool: the row of tools moves sideways inside the pill rather than dropping the last one, and
-   its right edge fades so the row reads as "there is more" rather than as a tool that has been cut off */
+/* The tray is two rows: the page's own controls above, the tools and undo below. Every cell is the same width, so no
+   tool is squeezed and none overlaps its neighbour; the pill is as wide as the screen allows and nothing scrolls. */
 #tray {
   overflow: hidden;
   touch-action: none;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+}
+.tray-row {
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  gap: 2px;
+}
+.tray-row > button {
+  flex: 0 0 auto;
 }
 .tray-tools {
-  flex: 1 1 auto;
+  flex: 0 0 auto;
   min-width: 0;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scrollbar-width: none;
+  overflow: visible;
+}
+.tray-tools > button {
+  flex: 0 0 auto;
+  width: 30px;
+  height: 56px;
+}
+.tray-tools > button[hidden] {
+  display: none;
+}
+.tray-nav {
+  height: 40px;
+  margin: 0 6px 2px;
+}
+.tray-nav > button {
+  width: 38px;
+  height: 40px;
+}
+.tray-nav > #rb-pages {
+  width: 64px;
 }
 .tray-tools::-webkit-scrollbar {
   display: none;
@@ -5017,4 +5046,213 @@ body[data-theme='light'] #tray-mini-name {
   display: block;
   font-weight: 500;
   margin-bottom: 2px;
+}
+
+/* ------------------------------------------------------------------ the tray, one row
+   Every control the page and the tools need, side by side in one pill, sharing its width in equal cells: nothing
+   scrolls, nothing fades, and no tool can be squeezed or overlapped, whatever the screen. The glasses beside it hides
+   the whole row and stays where it is, so it can always be brought back. */
+#tray {
+  width: min(calc(100vw - 12px), 430px);
+  height: 54px;
+  flex-direction: row;
+  padding: 0 5px;
+  border-radius: 21px;
+  display: flex;
+  align-items: center;
+  gap: 0;
+  overflow: hidden;
+  touch-action: none;
+}
+#tray .tray-row {
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  min-width: 0;
+  gap: 0;
+  height: 100%;
+  margin: 0;
+}
+#tray button,
+#tray .tray-row > button {
+  flex: 1 1 0;
+  min-width: 0;
+  width: auto;
+  height: 44px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+#tray button[hidden] {
+  display: none;
+}
+#tray #rb-pages {
+  flex: 1.8 1 0;
+  min-width: 0;
+  padding: 0 2px;
+  font-variant-numeric: tabular-nums;
+}
+#tray button > svg {
+  position: static;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  flex: none;
+}
+/* the tools are drawn as marks now, not as slices of a photograph: no canvas, no clipping, one optical size */
+#tray .tray-tools canvas {
+  display: none;
+}
+.tray-tools[data-more] {
+  mask-image: none;
+}
+.tray-tools {
+  overflow: visible;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+/* the glasses: beside the pill, in the band it already occupies, never over the page's text */
+#rb-mag {
+  position: fixed;
+  padding: 0;
+  min-width: 0;
+  width: 30px;
+  height: 30px;
+  right: 6px;
+  bottom: calc(var(--b) + 10px + 54px + 4px);
+  border-radius: 15px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 12;
+  color: var(--text2);
+  background: var(--panel);
+  box-shadow: var(--lift);
+  opacity: 0.55;
+  transition: opacity 0.2s ease;
+}
+#rb-mag svg {
+  width: 17px;
+  height: 17px;
+}
+#rb-mag:hover,
+#rb-mag[aria-pressed='true'] {
+  opacity: 0.95;
+}
+body[data-tray='off'] #tray {
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 12px);
+}
+/* (the older per-button widths and min-widths would keep the arrows from taking their share, so they go) */
+#tray :is(#rb-undo, #rb-redo, #rb-bookmark, #rb-prev, #rb-next, #rb-mag) {
+  width: auto;
+  min-width: 0;
+}
+#tray #rb-pages {
+  min-width: 0;
+}
+
+/* (the hand is the tool put down, so it marks itself like the tools do - a dot, not a filled block) */
+#rb-hand[aria-pressed='true'] {
+  background: none;
+}
+/* (with the tray away, the glasses is the only way back: it comes up a little, and stays in the same place) */
+body[data-tray='off'] #rb-mag {
+  opacity: 0.85;
+}
+/* Her artwork stays: the pens, the pencil, the marker and the eraser are drawn as they were. What was wrong was the
+   frame they were drawn in - a 48x104 canvas pushed 13px down inside a 54px pill, so the bodies ran out of the tray.
+   Scaled about its top and centred in the cell, the whole tool sits inside the pill with the same room the line marks
+   get, and the ink tools take a little more width than the line icons so the artwork never shrinks to mud. */
+#tray .tray-tools canvas {
+  display: block;
+  left: 50%;
+  top: 0;
+  width: 48px;
+  height: 104px;
+  margin: 0 0 0 -24px;
+  transform: translateY(-6px) scale(0.5);
+  transform-origin: 50% 0;
+}
+#tray .tray-tools button[data-tool] {
+  flex: 1.35 1 0;
+}
+#tray button > svg {
+  width: 20px;
+  height: 20px;
+}
+#tray #rb-pages {
+  flex: 1.25 1 0;
+}
+/* the tray's pictures, at the pens' own height: one set of objects across the row */
+#tray button > img {
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+  display: block;
+  pointer-events: none;
+}
+#tray :is(#rb-note, #rb-rec, #rb-snip, #rb-hand) {
+  flex: 1.2 1 0;
+}
+/* (each picture at its own optical size: a wide camera would otherwise out-weigh a narrow microphone) */
+#tray button > img[src$='tray-camera.png'] {
+  width: 28px;
+  height: 28px;
+}
+#tray button > img[src$='tray-mic.png'] {
+  width: 44px;
+  height: 44px;
+}
+#tray button > img[src$='tray-book.png'] {
+  width: 42px;
+  height: 42px;
+}
+#tray button > img[src$='tray-hand.png'] {
+  width: 42px;
+  height: 42px;
+}
+/* (the last picture sits clear of the pill's edge) */
+#tray .tray-tools > button:last-child {
+  padding-right: 3px;
+}
+/* One grid: every mark in the same optical box - the same visual height, the same room around it - and every cell the
+   same width, so the row reads as an even sequence rather than tight, tight, wide, wide, small. */
+#tray .tray-tools button[data-tool],
+#tray :is(#rb-note, #rb-rec, #rb-snip, #rb-hand) {
+  flex: 1 1 0;
+}
+#tray button > img {
+  width: 30px;
+  height: 40px;
+  object-fit: contain;
+}
+#tray button > img[src^='data:image/png'] {
+  width: 30px;
+  height: 40px;
+}
+#tray .tray-tools canvas {
+  transform: translateY(-5px) scale(0.42);
+}
+#tray button > svg {
+  width: 21px;
+  height: 21px;
+}
+/* (the wide pictures come down to the pens' weight, and nothing touches the pill's edge) */
+#tray button > img {
+  width: 28px;
+  height: 36px;
+}
+#tray button > img[data-pic='tray-camera'] {
+  width: 24px;
+  height: 24px;
+}
+#tray button > img[data-pic='tray-hand'] {
+  width: 30px;
+  height: 30px;
+}
+#tray .tray-tools canvas {
+  transform: translateY(-4px) scale(0.44);
 }
