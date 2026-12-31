@@ -64,7 +64,32 @@ export const PENCIL_COLORS = [
   { id: 'blue', rgb: [44, 84, 170], a: 0.9, name: 'Blue' },
 ];
 
-export const TOOL_KIND = { pen: 'pen', arrow: 'pen', pencil: 'pencil', pink: 'marker', yellow: 'marker', ruler: 'marker' };
+export const TOOL_KIND = {
+  pen: 'pen',
+  'pen-arrow': 'pen',
+  'pen-straight': 'pen',
+  arrow: 'pen',
+  pencil: 'pencil',
+  'pencil-arrow': 'pencil',
+  'pencil-straight': 'pencil',
+  pink: 'marker',
+  yellow: 'marker',
+  'yellow-straight': 'marker',
+  ruler: 'marker',
+};
+// One tool, more than one shape: the pen and the pencil can lay an arrow or a straight line without a second button,
+// and each shape keeps the settings of the tool it belongs to.
+export const BASE_TOOL = {
+  'pen-arrow': 'pen',
+  'pen-straight': 'pen',
+  'pencil-arrow': 'pencil',
+  'pencil-straight': 'pencil',
+  'yellow-straight': 'yellow',
+};
+// The shapes that end in an arrowhead, drawn from the stroke's own last points.
+export const ARROW = new Set(['arrow', 'pen-arrow', 'pencil-arrow']);
+// The modes that tidy what she drew: a loose line comes out straight on release, and the arrow mode adds a head.
+export const SNAP = new Set(['pen-straight', 'pencil-straight', 'yellow-straight', ...ARROW]);
 // The arrow pen: it draws exactly as the pen draws, freehand and smooth, and its stroke ends in an arrowhead - for
 // pointing at a line, a word, a passage. The head is drawn from the stroke's own last points, so it is there when the
 // stroke is redrawn from what was saved, on any screen.
@@ -109,9 +134,11 @@ class InkSettings {
     this.listeners = new Set();
   }
   get(tool) {
-    return this.v[tool] || this.v.yellow;
+    const base = BASE_TOOL[tool] || tool;
+    return this.v[base] || this.v.yellow;
   }
   set(tool, key, value) {
+    tool = BASE_TOOL[tool] || tool;
     // Picking a named ink means that ink: a colour mixed earlier must not keep winning over every swatch she taps.
     if (key === 'color' && this.v[tool]) delete this.v[tool].rgb;
     this.v[tool][key] = value;
@@ -123,6 +150,7 @@ class InkSettings {
     for (const f of this.listeners) f(tool, key, value);
   }
   reset(tool) {
+    tool = BASE_TOOL[tool] || tool;
     for (const k in DEFAULTS[tool]) this.set(tool, k, DEFAULTS[tool][k]);
   }
   onChange(f) {
@@ -138,7 +166,7 @@ class InkSettings {
     if (st.rgb) return st.rgb;
     const kind = TOOL_KIND[tool] || 'marker';
     // (the arrow pen keeps its own ink: red until she chooses another, not the pen's blue-black)
-    if (kind === 'pen') return tool === 'arrow' ? (PEN_COLORS.find((c) => c.id === st.color) || PEN_COLORS[2]).rgb : this.penColor().rgb;
+    if (kind === 'pen') return ARROW.has(tool) ? (PEN_COLORS.find((c) => c.id === st.color) || PEN_COLORS[2]).rgb : this.penColor().rgb;
     if (kind === 'pencil') return this.pencilColor().rgb || this.pencilGrade().rgb;
     return this.markerColor(tool).rgb;
   }
@@ -245,17 +273,42 @@ export function pointFactors(tool, p, sens, tilt = null, settings = inkSettings)
 }
 
 /** A new stroke for `tool` with the current settings. */
+/** A hand-drawn path that was meant to be a line, as three points on that line: its two ends and the middle. Returns
+ * null when the path wanders (her hand) or doubles back, so only a line that was already nearly straight is tidied. */
+function straightenPath(pts) {
+  const n = pts.length / 2;
+  if (n < 4) return null;
+  const ax = pts[0];
+  const ay = pts[1];
+  const bx = pts[pts.length - 2];
+  const by = pts[pts.length - 1];
+  const dx = bx - ax;
+  const dy = by - ay;
+  const len = Math.hypot(dx, dy);
+  if (len < 0.03) return null; // (a tick, not a line)
+  let dev = 0;
+  let path = 0;
+  for (let i = 0; i + 3 < pts.length; i += 2) {
+    path += Math.hypot(pts[i + 2] - pts[i], pts[i + 3] - pts[i + 1]);
+    const t = Math.max(0, Math.min(1, ((pts[i] - ax) * dx + (pts[i + 1] - ay) * dy) / (len * len)));
+    dev = Math.max(dev, Math.hypot(pts[i] - (ax + dx * t), pts[i + 1] - (ay + dy * t)));
+  }
+  if (dev > len * 0.035) return null; // it wanders
+  if (path > len * 1.25) return null; // it doubles back
+  return [ax, ay, +((ax + bx) / 2).toFixed(5), +((ay + by) / 2).toFixed(5), bx, by];
+}
+
 export function makeStroke(tool, settings = inkSettings) {
   const kind = TOOL_KIND[tool] || 'marker';
   const st = settings.get(tool);
   if (kind === 'pen') {
-    return { tool, c: settings.rgbOf(tool), a: round2(settings.alphaOf(tool)), w: round5(BASE_W.pen * st.size), tip: 'round', pts: [], wf: [], ...(STRAIGHT.has(tool) && { straight: 1 }), ...(tool === 'arrow' && { arrow: 1 }) };
+    return { tool, c: settings.rgbOf(tool), a: round2(settings.alphaOf(tool)), w: round5(BASE_W.pen * st.size), tip: 'round', pts: [], wf: [], ...(STRAIGHT.has(tool) && { straight: 1 }), ...(ARROW.has(tool) && { arrow: 1 }) };
   }
   if (kind === 'pencil') {
     const g = settings.pencilGrade();
     // a lead never spreads wide enough to be taken for a highlighter's band
     const w = Math.min((g.w / 1024) * st.size, BASE_W.marker * 0.5);
-    return { tool, g: g.id, c: settings.rgbOf(tool), a: round2(settings.alphaOf(tool)), w: round5(w), tip: 'round', pts: [], wf: [], gf: [], ...(STRAIGHT.has(tool) && { straight: 1 }) };
+    return { tool, g: g.id, c: settings.rgbOf(tool), a: round2(settings.alphaOf(tool)), w: round5(w), tip: 'round', pts: [], wf: [], gf: [], ...(STRAIGHT.has(tool) && { straight: 1 }), ...(ARROW.has(tool) && { arrow: 1 }) };
   }
   return {
     tool,
@@ -1004,6 +1057,19 @@ export class InkLayer {
     const dv = (L.rv - pts[pts.length - 1]) / this.aspect;
     if (!L.straight && du * du + dv * dv > 0.0006 * 0.0006) this.push(L.ru, L.rv, L.sp, L.st);
     this.live = null;
+    // A line she meant to be straight comes out straight. If the path never wanders more than a little from the line
+    // between its own two ends, and it does not double back, that line replaces it. Anything that curves is left exactly
+    // as her hand drew it: this only ever tidies what was already almost a line.
+    if (!L.straight && SNAP.has(stroke.tool) && pts.length >= 8) {
+      const line = straightenPath(pts);
+      if (line) {
+        pts.length = 0;
+        pts.push(...line);
+        stroke.wf = [stroke.wf[0], stroke.wf[stroke.wf.length - 1], stroke.wf[stroke.wf.length - 1]];
+        if (stroke.gf) stroke.gf = [stroke.gf[0], stroke.gf[stroke.gf.length - 1], stroke.gf[stroke.gf.length - 1]];
+        stroke.straight = 1;
+      }
+    }
     // A highlighter dragged across a page lays a band, not a wobble: within a few degrees of level it is laid level, and
     // its width is even all the way along (a finger's wobble is not a nib's). On a page with no text - a scan - this is
     // all the tidying there is, so it has to be right.
