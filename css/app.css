@@ -4964,3 +4964,18 @@ body[data-theme='light'] #tray-mini-name {
   color: rgba(36, 31, 28, 0.6);
   text-shadow: none;
 }
+
+/* the month: three numbers, a calendar of covers, a card for each book */
+.rd-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0 0 14px; }
+.rd-stats p { margin: 0; padding: 12px 4px; border-radius: 16px; background: #efe6d3; color: #1a1917; text-align: center; font-size: 13px; }
+.rd-stats b { display: block; font-size: 22px; font-weight: 500; }
+.rd-month-grid .rd-cell { min-height: 82px; }
+.rd-cards { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 10px; }
+.rd-card { display: flex; gap: 14px; align-items: center; padding: 12px; border-radius: 18px; background: #fffdf8; color: #1a1917; box-shadow: 0 2px 10px rgba(60, 40, 20, 0.1); }
+.rd-card .rd-cover { flex: none; width: 52px; height: 74px; overflow: hidden; border-radius: 6px; background: #d9cbb0; }
+.rd-card .rd-cover canvas { width: 100%; height: 100%; }
+.rd-card-w { flex: 1; min-width: 0; }
+.rd-card-w b { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 500; }
+.rd-card-w small { display: block; font-size: 13px; opacity: 0.65; }
+.rd-bar { display: block; height: 6px; margin-top: 8px; border-radius: 3px; background: #eee4cf; overflow: hidden; }
+.rd-bar i { display: block; height: 100%; border-radius: 3px; background: #9a6b3f; }
