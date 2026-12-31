@@ -1,5 +1,6 @@
 import * as store from './store.js';
 import { pagePicture } from './capture.js';
+import * as pagestore from './pagestore.js';
 import { zip } from './zip.js';
 
 const R = () => window.folio && window.folio.reader;
@@ -23,7 +24,7 @@ function sheet(...kids) { close(); document.body.append(el('div', { id: 'sn' }, 
 
 async function crop(n) {
   if (n.img) return (await fetch(n.img)).blob();
-  const { canvas } = await pagePicture(R(), n.page, { width: 2400 });
+  const { canvas } = await pagePicture(R(), n.page, { width: 1600 });
   const { x0, y0, x1, y1 } = n.snip;
   const c = el('canvas', { width: Math.round((x1 - x0) * canvas.width), height: Math.round((y1 - y0) * canvas.height) });
   c.getContext('2d').drawImage(canvas, x0 * canvas.width, y0 * canvas.height, c.width, c.height, 0, 0, c.width, c.height);
@@ -64,6 +65,134 @@ async function cut() {
   pick.append(el('img', { src: URL.createObjectURL(blob), draggable: false }), box);
   say.remove();
   save.disabled = false;
+}
+
+// ---------------------------------------------------------------- the snip, cut on the page itself
+// (no sheet over the book: the scissors is taken up, a box is drawn on the page where she wants it, and the picture is
+//  taken from the page's own picture. The box she draws is flat on the screen and hers to size; its two corners are
+//  turned into two spots on the page, and that is the rectangle that is kept and cropped.)
+let dragBox = null;
+function boxEl() {
+  if (!dragBox) {
+    dragBox = el('div', { id: 'snip-drag' });
+    document.body.append(dragBox);
+  }
+  return dragBox;
+}
+function boxOn(x0, y0, x1, y1) {
+  const b = boxEl();
+  b.hidden = false;
+  b.style.left = `${Math.round(Math.min(x0, x1))}px`;
+  b.style.top = `${Math.round(Math.min(y0, y1))}px`;
+  b.style.width = `${Math.round(Math.abs(x1 - x0))}px`;
+  b.style.height = `${Math.round(Math.abs(y1 - y0))}px`;
+}
+function boxOff() {
+  if (dragBox) dragBox.hidden = true;
+}
+/** The scissors: taken up (or put down), and the next drag on the page is the box of a snip. */
+function arm() {
+  const r = R();
+  if (!r || !r.isOpen || r.phase !== 'reading') {
+    window.folio?.ui?.toast?.('Open a book first', 2200);
+    return;
+  }
+  r.snipArmed = !r.snipArmed;
+  cutBtn.setAttribute('aria-pressed', String(!!r.snipArmed));
+  window.folio?.ui?.toast?.(r.snipArmed ? 'Drag a box on the page' : 'Scissors put down', 1800);
+}
+/** The picture of a snip, cut from the page's own picture: one page kept at a time, so a second snip on the same page
+ *  does not render it again. */
+const thumbPages = new Map();
+async function thumbOf(note, force) {
+  const key = `${note.bookId}|${note.page}`;
+  let canvas = force ? null : thumbPages.get(key);
+  if (!canvas) {
+    // (the page as the book already has it, if it has it: a picture it kept, or the one it drew a moment ago - only a
+    //  page with neither is drawn again, and that is the slow way)
+    const kept = await pagestore.list(note.bookId).catch(() => new Map());
+    const h = kept.get(note.page);
+    let got = null;
+    if (h) {
+      const rec = await pagestore.get(note.bookId, note.page, h).catch(() => null);
+      if (rec && rec.blob) {
+        try {
+          const bmp = await createImageBitmap(rec.blob);
+          got = el('canvas', { width: bmp.width, height: bmp.height });
+          got.getContext('2d').drawImage(bmp, 0, 0);
+          bmp.close && bmp.close();
+          window.__snipPicPath = 'kept';
+        } catch {}
+      }
+    }
+    if (!got) {
+      got = (await pagePicture(R(), note.page, { width: 1200 })).canvas;
+      window.__snipPicPath = 'drawn';
+    }
+    canvas = got;
+    thumbPages.clear();
+    thumbPages.set(key, canvas);
+  }
+  const { x0, y0, x1, y1 } = note.snip;
+  const sx = Math.round(x0 * canvas.width);
+  const sy = Math.round(y0 * canvas.height);
+  const sw = Math.max(1, Math.round((x1 - x0) * canvas.width));
+  const sh = Math.max(1, Math.round((y1 - y0) * canvas.height));
+  const out = el('canvas', { width: sw, height: sh });
+  out.getContext('2d').drawImage(canvas, sx, sy, sw, sh, 0, 0, sw, sh);
+  const blob = await new Promise((ok) => out.toBlob(ok, 'image/jpeg', 0.9));
+  return new Promise((ok) => {
+    const f = new FileReader();
+    f.onload = () => ok(f.result);
+    f.readAsDataURL(blob);
+  });
+}
+
+/** The box she drew, as two corners of the page: the snip is kept at once, and the picture follows after it. */
+async function capture(page, box) {
+  const r = R();
+  if (!r || !r.meta) return;
+  if (box.x1 - box.x0 < 0.02 || box.y1 - box.y0 < 0.02) return;
+  r.snipArmed = false;
+  cutBtn.setAttribute('aria-pressed', 'false');
+  const note = { id: crypto.randomUUID(), bookId: r.meta.id, page, snip: box, title: '', text: '✂️', u: 0.96, v: box.y0, madeAt: Date.now(), changedAt: Date.now(), book: name(), label: r.pageName(page) };
+  // (nothing waits on a picture: the snip exists the moment she lets go, and the box is drawn from its corners)
+  await store.putNote(note);
+  window.folio.ui.forgetNotes?.();
+  window.folio.ui.afterNotesChanged?.(page);
+  refresh();
+  pictureFor(note);
+}
+
+/** The picture, afterwards, on its own: five seconds is long enough for a page, and a page that will not come leaves the
+ *  snip standing with a way to ask for it again. */
+async function pictureFor(note, force) {
+  const t0 = performance.now();
+  try {
+    const url = await Promise.race([
+      thumbOf(note, force),
+      new Promise((_, no) => setTimeout(() => no(new Error('slow')), 5000)),
+    ]);
+    note.img = url;
+    note.changedAt = Date.now();
+    await store.putNote(note);
+    window.folio.ui.forgetNotes?.();
+    window.folio.ui.afterNotesChanged?.(note.page);
+    window.__snipPic = { ok: true, ms: Math.round(performance.now() - t0), path: window.__snipPicPath || '' };
+  } catch (e) {
+    window.__snipPic = { ok: false, why: String((e && e.message) || e), ms: Math.round(performance.now() - t0) };
+  }
+}
+
+function publish() {
+  if (!window.folio || !window.folio.reader) return false;
+  window.folio.snip = { arm, boxOn, boxOff, capture, pictureFor };
+  return true;
+}
+if (!publish()) {
+  const t = setInterval(() => {
+    if (publish()) clearInterval(t);
+  }, 200);
 }
 
 async function list() {
@@ -169,7 +298,7 @@ const cutBtn = el('button', { type: 'button', id: 'rb-snip', 'aria-label': 'قص
 cutBtn.innerHTML = SCISSORS;
 const tools = document.querySelector('.tray-tools');
 if (tools) tools.append(cutBtn);
-cutBtn.addEventListener('click', () => cut());
+cutBtn.addEventListener('click', () => arm());
 const badge = el('span', { id: 'sn-count' });
 cutBtn.append(badge);
 async function refresh() {
