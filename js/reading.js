@@ -301,9 +301,9 @@ export function dateLine(meta) {
 export function spoken(ms) {
   const m = Math.round((ms || 0) / MINUTE);
   if (m < 1) return ms > 20000 ? 'less than a minute' : 'no minutes yet';
-  if (m < 60) return `${m} min`;
+  if (m < 60) return `${m}m`;
   const h = Math.floor(m / 60);
-  return `${h} h${m % 60 ? ` ${m % 60} min` : ''}`;
+  return `${h}h${m % 60 ? ` ${m % 60}m` : ''}`;
 }
 
 /** When a page was last read, in ms, or null if never on this device. */
