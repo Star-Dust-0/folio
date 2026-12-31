@@ -57,7 +57,8 @@ export class UI {
     });
     on('rb-undo', () => r().undo());
     on('rb-redo', () => r().undo(true));
-    on('rb-mag', () => this.toggleTray());
+    on('rb-mag', () => this.app.toggleMagnifier());
+    on('rb-hide', () => this.toggleTray());
     on('rb-pages', () => this.toggleGoto());
     on('bar-name', () => {
       if (this.app.reader.isOpen) this.openBook();
@@ -178,6 +179,18 @@ export class UI {
     const foot = row && !row.hidden ? row.getBoundingClientRect().top : $('tray').getBoundingClientRect().top;
     el.style.bottom = top ? 'auto' : `${Math.round(H - foot + (this.popped.id === 'ink-pop' ? 8 : 10))}px`;
     el.style.setProperty('--from', top ? '-8px' : '8px');
+    // A tall panel (the pen's, on a phone) must still be reachable end to end: it is never taller than the screen, and
+    // its top never goes above the screen's own edge - it scrolls inside itself instead of hanging off the top.
+    if (this.popped.id === 'ink-pop') {
+      const room = H - 16;
+      el.style.maxHeight = `${room}px`;
+      el.style.overflowY = 'auto';
+      el.style.overscrollBehavior = 'contain';
+      const h = Math.min(el.scrollHeight, room);
+      const want = top ? b.bottom + 9 : Math.min(b.top - 9 - h, H - 8 - h);
+      el.style.top = `${Math.round(clamp(want, 8, Math.max(8, H - 8 - h)))}px`;
+      el.style.bottom = 'auto';
+    }
   }
 
   /** A ring at a spot on a page, for a moment: where a note she tapped in the list is written. */
@@ -256,6 +269,7 @@ export class UI {
   setChrome(shown) {
     if (shown) delete this.body.dataset.chrome;
     else this.body.dataset.chrome = 'hidden';
+    if (this.syncMiniName) this.syncMiniName();
   }
 
   get chromeHidden() {
@@ -335,15 +349,14 @@ export class UI {
     const off = force != null ? !force : this.body.dataset.tray !== 'off';
     if (off) this.body.dataset.tray = 'off';
     else delete this.body.dataset.tray;
-    const b = $('rb-mag');
+    const b = $('rb-hide');
     b.setAttribute('aria-pressed', String(off));
     nameIt(b, off ? 'Show the tools' : 'Hide the tools');
     this.pokeChrome();
   }
 
-  setMagnifier() {
-    // (the reading glass used to live on the glasses button; that button is the tray's own hide control now, and the
-    //  lens is still reachable from the menu where it always was)
+  setMagnifier(on) {
+    $('rb-mag').setAttribute('aria-pressed', String(on));
   }
 
   toggleGoto(force) {
