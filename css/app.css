@@ -35,7 +35,7 @@
 :root {
   --bg: #e6e3db;
   --fg: #1a1917;
-  --build: 213;
+  --build: 214;
   --ui: -apple-system, BlinkMacSystemFont, system-ui, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
   --serif: 'Folio Serif', 'Iowan Old Style', Georgia, serif;
   --flag: #d3252e;
@@ -5158,33 +5158,6 @@ body[data-theme='light'] #tray-mini-name {
   min-width: 0;
 }
 /* the glasses: beside the pill, in the band it already occupies, never over the page's text */
-#rb-hide {
-  position: fixed;
-  padding: 0;
-  min-width: 0;
-  width: 30px;
-  height: 30px;
-  right: 6px;
-  bottom: calc(var(--b) + 10px + 54px + 4px);
-  border-radius: 15px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 12;
-  color: var(--text2);
-  background: var(--panel);
-  box-shadow: var(--lift);
-  opacity: 0.55;
-  transition: opacity 0.2s ease;
-}
-#rb-hide svg {
-  width: 17px;
-  height: 17px;
-}
-#rb-hide:hover,
-#rb-hide[aria-pressed='true'] {
-  opacity: 0.95;
-}
 body[data-tray='off'] #tray {
   opacity: 0;
   pointer-events: none;
@@ -5204,9 +5177,6 @@ body[data-tray='off'] #tray {
   background: none;
 }
 /* (with the tray away, the glasses is the only way back: it comes up a little, and stays in the same place) */
-body[data-tray='off'] #rb-hide {
-  opacity: 0.85;
-}
 /* Her artwork stays: the pens, the pencil, the marker and the eraser are drawn as they were. What was wrong was the
    frame they were drawn in - a 48x104 canvas pushed 13px down inside a 54px pill, so the bodies ran out of the tray.
    Scaled about its top and centred in the cell, the whole tool sits inside the pill with the same room the line marks
