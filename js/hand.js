@@ -468,6 +468,49 @@ export function drawHand(ctx, s, W, H) {
   ctx.restore();
 }
 
+/** The box the writing of a note covers on the page, as fractions of its width and height: what a frame round it has to
+ *  enclose. Worked out from the same numbers drawHand lays the writing out with, so the frame cannot drift from the ink. */
+export function handBox(s, aspect) {
+  const a = aspect > 0 ? aspect : 0.72;
+  const p = plan(s, a);
+  const W = CANON;
+  const Hc = CANON / a;
+  const em = p.em;
+  const lineH = p.lineH;
+  const where = p.where;
+  const flat = !!p.flat;
+  let u = s.u == null ? (where === 'left' ? 1 - HAND_EDGE : HAND_EDGE) : s.u;
+  let v = s.v == null ? HAND_TOP : s.v;
+  const lines = p.lines || [];
+  const n = Math.max(1, lines.length);
+  const ctx = measurer();
+  ctx.font = fontOf(em);
+  let maxW = 0;
+  for (const line of lines) if (line) maxW = Math.max(maxW, ctx.measureText(line).width);
+  const edge = 0.006;
+  if (where === 'free' || flat) {
+    const widest0 = maxW * 1.2 + em * 0.9;
+    const tall0 = (n - 1) * lineH + em * 1.3;
+    const rc = Math.abs(Math.cos(s.rot || 0));
+    const rs = Math.abs(Math.sin(s.rot || 0));
+    const widest = widest0 * rc + tall0 * rs;
+    const tall = widest0 * rs + tall0 * rc;
+    if (u * W + widest > W * (1 - edge)) u = Math.max(edge, (W * (1 - edge) - widest) / W);
+    if (v * Hc + tall > Hc * (1 - edge)) v = Math.max(edge, (Hc * (1 - edge) - tall) / Hc);
+    if (u < edge) u = edge;
+    if (v < edge) v = edge;
+    const oyLast = (s.exact ? 0 : em * 0.85) + (n - 1) * lineH;
+    const down = (oyLast + em * 0.42) / Hc; // (below the last baseline: descenders and the pen's own width)
+    const up = (em * 1.0) / Hc; // (above the first baseline: ascenders, and the room the strokes take)
+    return { u0: u - (em * 0.2) / W, v0: v - down, w: (maxW * 1.2 + em * 0.5) / W, h: down + up };
+  }
+  const cols = Math.max(1, Math.ceil(n / Math.max(1, p.perCol)));
+  const across = cols * lineH + em * 1.05;
+  const along = maxW + em * 0.6;
+  if (where === 'right') return { u0: u - across / W, v0: v - along / Hc, w: across / W, h: along / Hc };
+  return { u0: u, v0: v + p.along - along / Hc, w: across / W, h: along / Hc };
+}
+
 /** The mark a note draws as: the same shape as any other on the page, so it is kept, undone and exported like one. */
 export function handStroke(note) {
   const where = note.handWhere === 'tap' ? 'free' : note.handWhere || 'right';
