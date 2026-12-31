@@ -305,14 +305,6 @@ export class ReadingUI {
            <p class="rd-k">The month</p>
            <div class="rd-month-in">${monthHtml}</div>
          </section>
-         <section class="rd-sec rd-run">
-           <p class="rd-k">The run</p>
-           ${
-             run.days === 0 && run.best > 0
-               ? `<div class="rd-mark-box"><div class="rd-candles">${candles(0)}</div><p class="rd-say"><b>${esc(CAT_SAYS.big)}</b><span>${esc(CAT_SAYS.small)}</span></p></div>`
-               : `<div class="rd-run-in"><p class="rd-line"><b>${run.days}</b> ${run.days === 1 ? 'day' : 'days'} running<span class="rd-dot">·</span>best ${run.best}</p><div class="rd-candles">${candles(run.days)}</div></div>`
-           }
-         </section>
          <section class="rd-sec rd-aim" role="group" aria-label="A day's reading">
            <h3>A day's reading</h3>
            <div class="rd-set"><span class="rd-hm"><input id="ms-h" inputmode="numeric" aria-label="Hours a day" value="${Math.floor(want / 60)}" autocomplete="off"><i>h</i><input id="ms-m" inputmode="numeric" aria-label="Minutes a day" value="${want % 60}" autocomplete="off"><i>min</i></span></div>
