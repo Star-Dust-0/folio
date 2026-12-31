@@ -14,7 +14,14 @@
 <link rel="icon" href="icons/icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <script>
-  try { if (localStorage.getItem('folio.theme') === 'dark') document.documentElement.setAttribute('data-boot-theme', 'dark'); } catch (e) {}
+  try {
+    if (localStorage.getItem('folio.theme') === 'dark') document.documentElement.setAttribute('data-boot-theme', 'dark');
+    // (a page that is loading itself again for a new build does not show the opening sheet a second time)
+    if (sessionStorage.getItem('folio.updating') === '1') {
+      sessionStorage.removeItem('folio.updating');
+      document.documentElement.setAttribute('data-boot-skip', '');
+    }
+  } catch (e) {}
 </script>
 <link rel="preload" href="fonts/folio-serif.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/app.css">
@@ -794,6 +801,7 @@ body[data-theme='color'] #panel:not([data-manuscript]) .panel-body {
 /* ---- The first paint, before a module has run: the room's own paper, the room's own serif, and a line that fills
    without promising a place it cannot know. Pure CSS, no script in the body (a script after the stylesheet link waits
    for the sheet and would cost the parse), and it is removed by main.js when the shelf's first frame is drawn. */
+html[data-boot-skip] #boot { display: none; }
 #boot {
   position: fixed;
   inset: 0;
