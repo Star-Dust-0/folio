@@ -9,13 +9,13 @@ const snips = async () => (await store.notesFor(R().meta.id)).filter((n) => n.sn
   .sort((a, b) => a.page - b.page || a.snip.y0 - b.snip.y0);
 
 document.head.append(el('style', { textContent: `
-#sn-bar{position:fixed;left:12px;bottom:calc(90px + env(safe-area-inset-bottom));z-index:40;display:flex;gap:8px}
-#sn-bar[hidden]{display:none}
-#sn-bar button,#sn button{border:0;border-radius:20px;padding:10px 14px;background:#efe6d3;color:#1a1917;font-size:15px}
-#sn{position:fixed;inset:0;z-index:50;overflow:auto;background:#f8f4ea;color:#1a1917;padding:calc(12px + env(safe-area-inset-top)) 12px 40px}
+#rb-snip{position:relative}
+#sn-count{position:absolute;right:4px;bottom:6px;font-size:10px;line-height:1;color:#9a6b3f}
+#sn button{border:0;border-radius:20px;padding:10px 14px;background:var(--fill2);color:var(--fg);font-size:15px}
+#sn{position:fixed;inset:0;z-index:50;overflow:auto;background:var(--panel);color:var(--fg);padding:calc(12px + env(safe-area-inset-top)) 12px 40px}
 #sn img{max-width:100%;display:block;margin:auto}
-#sn input,#sn textarea{width:100%;box-sizing:border-box;margin-top:8px;padding:10px;font-size:16px;border:1px solid #d9cbb0;border-radius:10px;background:#fff;color:#1a1917}
-#sn-pick{position:relative;touch-action:none;margin-top:10px}
+#sn input,#sn textarea{width:100%;box-sizing:border-box;margin-top:8px;padding:10px;font-size:16px;border:1px solid var(--fill2);border-radius:10px;background:var(--panel);color:var(--fg)}
+#sn-pick{position:relative;touch-action:none;margin-top:10px;min-height:120px}
 #sn-box{position:absolute;border:2px solid #9a6b3f;background:#9a6b3f22}` }));
 
 const close = () => document.getElementById('sn')?.remove();
@@ -32,9 +32,8 @@ async function crop(n) {
 
 async function cut() {
   const page = R().pageHere();
-  const { blob } = await pagePicture(R(), page, { width: 1400 });
   const box = el('div', { id: 'sn-box' });
-  const pick = el('div', { id: 'sn-pick' }, el('img', { src: URL.createObjectURL(blob), draggable: false }), box);
+  const pick = el('div', { id: 'sn-pick' });
   let a, s;
   const at = (e) => { const r = pick.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top].map((v, i) => Math.min(1, Math.max(0, v / (i ? r.height : r.width)))); };
   pick.onpointerdown = (e) => { a = at(e); pick.setPointerCapture(e.pointerId); };
@@ -47,6 +46,7 @@ async function cut() {
   pick.onpointerup = () => { a = null; };
   const title = el('input', { placeholder: 'عنوان الفكرة' });
   const text = el('textarea', { rows: 4, placeholder: 'ملاحظتك… (#وسم و [[رابط]])' });
+  const say = el('p', { textContent: 'بجهّز الصفحة…' });
   const save = btn('حفظ الاقتباس', async () => {
     if (!s || s.x1 - s.x0 < 0.03 || s.y1 - s.y0 < 0.01) return alert('اسحبي مربع على الجزء الأول');
     const note = { id: crypto.randomUUID(), bookId: R().meta.id, page, snip: s, title: title.value.trim(), text: text.value.trim() || '✂️', u: 0.96, v: s.y0, madeAt: Date.now(), changedAt: Date.now(), book: name(), label: R().pageName(page) };
@@ -55,8 +55,15 @@ async function cut() {
     await store.putNote(note);
     window.folio.ui.forgetNotes?.();
     close();
+    refresh();
   });
-  sheet(pick, title, text, save);
+  // (the sheet is there at once, so the tap has answered; the page's picture comes into it when it is ready)
+  sheet(pick, say, title, text, save);
+  save.disabled = true;
+  const { blob } = await pagePicture(R(), page, { width: 1400 });
+  pick.append(el('img', { src: URL.createObjectURL(blob), draggable: false }), box);
+  say.remove();
+  save.disabled = false;
 }
 
 async function list() {
@@ -68,7 +75,7 @@ async function list() {
     const text = el('textarea', { rows: 3, value: n.text });
     title.onchange = text.onchange = () => store.putNote(Object.assign(n, { title: title.value, text: text.value, changedAt: Date.now() }));
     const card = el('section', {}, el('p', { textContent: 'صفحة ' + R().pageName(n.page) }), img, title, text,
-      btn('مسح', async () => { if (confirm('تمسحي الاقتباس؟')) { await store.deleteNote(n.id); card.remove(); } }));
+      btn('مسح', async () => { if (confirm('تمسحي الاقتباس؟')) { await store.deleteNote(n.id); card.remove(); refresh(); } }));
     return { n, img, card };
   });
   search.oninput = () => cards.forEach(({ n, card }) => { card.hidden = !`${n.title} ${n.text}`.includes(search.value); });
@@ -141,14 +148,38 @@ function md5(data) {
   return h.map((v) => [0, 8, 16, 24].map((s) => ((v >>> s) & 255).toString(16).padStart(2, '0')).join('')).join('');
 }
 
-const count = el('button', { onclick: list, type: 'button' });
-const bar = el('div', { id: 'sn-bar', hidden: true }, btn('✂️ قصّ', cut), count);
-document.body.append(bar);
-setInterval(async () => {
+// (Day One and Obsidian live behind the panel's own Export control, not on the face of the page)
+document.addEventListener('click', (e) => {
+  const ex = e.target.closest && e.target.closest('[data-act="export-marks"]');
+  if (!ex || window.__snExporting) return;
+  e.preventDefault();
+  e.stopPropagation();
+  sheet(
+    el('p', { textContent: 'تصدير' }),
+    btn('Day One', () => send(dayOne)),
+    btn('Obsidian', () => send(obsidian)),
+    btn('كل الكتب لـ Obsidian', () => send(obsidian, true)),
+    btn('الهايلايتس (زي الأول)', () => { window.__snExporting = true; ex.click(); window.__snExporting = false; }),
+  );
+}, true);
+
+// (the scissors is a tool of the reading tray, beside the handwritten note: not a bar of its own over the page)
+const SCISSORS = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.4 4.6 17 16.2M17.6 4.6 7 16.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="5.1" cy="18.4" r="2.1" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="18.9" cy="18.4" r="2.1" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
+const cutBtn = el('button', { type: 'button', id: 'rb-snip', 'aria-label': 'قصّ', title: 'قصّ' });
+cutBtn.innerHTML = SCISSORS;
+const tools = document.querySelector('.tray-tools');
+if (tools) tools.append(cutBtn);
+cutBtn.addEventListener('click', () => cut());
+const badge = el('span', { id: 'sn-count' });
+cutBtn.append(badge);
+async function refresh() {
   const r = R();
-  bar.hidden = !(r && r.isOpen);
-  if (bar.hidden) return;
+  if (!r || !r.isOpen) return;
   const all = await snips().catch(() => []);
   const here = all.filter((n) => n.page === r.pageHere()).length;
-  count.textContent = here ? `🔖 ${here} هنا · ${all.length}` : `ملاحظاتي ${all.length}`;
-}, 800);
+  badge.textContent = here ? String(here) : '';
+  cutBtn.title = `قصّ — ${all.length} اقتباس`;
+}
+cutBtn.addEventListener('pointerdown', refresh);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+window.folio?.reader?.onPage?.(refresh);
