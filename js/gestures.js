@@ -228,19 +228,23 @@ export class Gestures {
     // (a press on a note she wrote, or on the arrow or words she placed: a frame round it, and it comes along with her
     //  finger from there. A press anywhere else is the page's own, and turns it as it always did.)
     if (hit && !placing && !this.lit && !this.picked && this.app.ui && this.app.ui.selectMarks) {
+      // (a note she wrote is finished once it is written: a press picks it out to delete it, and two fingers still
+      //  shape it, but a finger does not carry it anywhere)
       const note = this.ink.handNoteAt(hit.page, hit.u, hit.v);
       if (note && this.ink.grab(hit.page, hit.u, hit.v)) {
         this.app.ui.selectHandNote(note, hit.page);
-        this.drawing = { mode: 'move', leaf: hit.leaf, front: hit.front, page: hit.page, pen: false, id: e.pointerId };
+        this.drawing = { mode: 'move', leaf: hit.leaf, front: hit.front, page: hit.page, pen: false, id: e.pointerId, still: true };
         this.app.ui.writing();
         this.app.invalidate();
         return;
       }
-      // (the arrow, the words she placed, a note she drew: what is annotated, not the lines of her own hand)
+      // (the arrow and the words she placed: what is annotated, not the lines of her own hand. The words can still be
+      //  carried somewhere else; the arrow, once drawn, is only there to be deleted)
       const marks = this.ink.grab(hit.page, hit.u, hit.v) && this.ink.moving ? this.ink.moving.group : null;
       if (marks && marks.some((s) => s && (s.arrow || s.txt || s.n))) {
+        const text = marks.some((s) => s && s.txt);
         this.app.ui.selectMarks(hit.page, marks);
-        this.drawing = { mode: 'move', leaf: hit.leaf, front: hit.front, page: hit.page, pen: false, id: e.pointerId };
+        this.drawing = { mode: 'move', leaf: hit.leaf, front: hit.front, page: hit.page, pen: false, id: e.pointerId, still: !text };
         this.app.ui.writing();
         this.app.invalidate();
         return;
@@ -349,7 +353,7 @@ export class Gestures {
         const hit = this.hitPage(ev.clientX, ev.clientY);
         if (!hit || hit.leaf !== this.drawing.leaf || hit.front !== this.drawing.front) continue;
         if (this.drawing.mode === 'erase') this.ink.eraseAt(hit.page, hit.u, hit.v);
-        else if (this.drawing.mode === 'move') { if (hit.page === this.drawing.page) this.ink.dragTo(hit.u, hit.v); }
+        else if (this.drawing.mode === 'move') { if (!this.drawing.still && hit.page === this.drawing.page) this.ink.dragTo(hit.u, hit.v); }
         else if (hit.page === this.drawing.page) this.ink.extend(hit.u, hit.v, penPressure(ev), penTilt(ev));
       }
       // draw a little ahead, to where the Pencil is predicted to be next (where the browser says)
