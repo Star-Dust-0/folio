@@ -35,7 +35,7 @@
 :root {
   --bg: #e6e3db;
   --fg: #1a1917;
-  --build: 215;
+  --build: 220;
   --ui: -apple-system, BlinkMacSystemFont, system-ui, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
   --serif: 'Folio Serif', 'Iowan Old Style', Georgia, serif;
   --flag: #d3252e;
@@ -2293,6 +2293,153 @@ body[data-mode='reading'] #empty {
 #note-frame[hidden] {
   display: none;
 }
+/* The voice note as she drew it: a card with the passage's picture, a round play button with the wave beside it and how
+   long it runs, then her words. Light as she sent it; the dark register matches her dark card, with the played part of
+   the wave in blue and the rest in grey. */
+.voice-card {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+  padding: 16px;
+  margin: 0 0 12px;
+  border: 1px solid #e5dac3;
+  border-radius: 12px;
+  background: #fffdf8;
+  color: #1a1917;
+}
+.vc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+  color: #6b665c;
+}
+.vc-label,
+.vc-page {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vc-pic {
+  display: block;
+  width: 100%;
+  border-radius: 8px;
+}
+.vc-quote {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #efe6d3;
+  font-size: 14px;
+}
+.vc-player {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.vc-play {
+  order: 1;
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid #c9b896;
+  background: none;
+  color: inherit;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.vc-play svg {
+  width: 18px;
+  height: 18px;
+}
+.vc-wave {
+  order: 2;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 32px;
+  direction: ltr;
+}
+.vc-wave span {
+  width: 4px;
+  border-radius: 2px;
+  background: #c9b896;
+}
+.vc-wave span.on {
+  background: #9a6b3f;
+}
+.vc-ms {
+  order: 3;
+  flex: 0 0 auto;
+  font-size: 13px;
+  color: #6b665c;
+  font-variant-numeric: tabular-nums;
+}
+.vc-text {
+  font-size: 15px;
+  line-height: 1.5;
+}
+.vc-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.vc-tag {
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: #efe6d3;
+  color: #6d4a28;
+  font-size: 12px;
+}
+.vc-tools {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+}
+.vc-tools .ib {
+  width: 30px;
+  height: 30px;
+  color: #6b665c;
+}
+body[data-theme='dark'] .voice-card,
+body[data-night] .voice-card {
+  background: #232323;
+  border-color: #3a3a3a;
+  color: #f4f1ea;
+}
+body[data-theme='dark'] .vc-head,
+body[data-theme='dark'] .vc-ms,
+body[data-night] .vc-head,
+body[data-night] .vc-ms {
+  color: #b9b6b0;
+}
+body[data-theme='dark'] .vc-quote,
+body[data-night] .vc-quote {
+  background: #2e2e2e;
+}
+body[data-theme='dark'] .vc-play,
+body[data-night] .vc-play {
+  border-color: #6e6e6e;
+}
+body[data-theme='dark'] .vc-wave span,
+body[data-night] .vc-wave span {
+  background: #8d8d8d;
+}
+body[data-theme='dark'] .vc-wave span.on,
+body[data-night] .vc-wave span.on {
+  background: #5b9cf8;
+}
+body[data-theme='dark'] .vc-tag,
+body[data-night] .vc-tag {
+  background: #1e2c46;
+  color: #8fb8f6;
+}
+
 /* A snip on the page: a thin border round the part of the page it took, so the border itself says a screenshot is here.
    No fill, so the words under it still read. */
 #snip-marks {
@@ -2311,6 +2458,18 @@ body[data-mode='reading'] #empty {
   border-radius: 4px;
   background: rgb(154 107 63 / 0.06);
   pointer-events: auto;
+}
+/* the box she draws with the scissors in hand: flat on the screen, hers to size, and it is gone the moment she lets go */
+#snip-drag {
+  position: fixed;
+  z-index: 30;
+  pointer-events: none;
+  border: 1.5px solid rgb(154 107 63 / 0.95);
+  border-radius: 4px;
+  background: rgb(154 107 63 / 0.08);
+}
+#snip-drag[hidden] {
+  display: none;
 }
 #snip-menu {
   z-index: 40;
