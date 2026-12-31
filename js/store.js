@@ -205,7 +205,7 @@ export function putOwnCover(id, blob) {
 export async function deleteBook(id) {
   drop(id);
   dropText(id);
-  for (const n of await notesFor(id)) await deleteNote(n.id);
+  for (const n of await notesFor(id)) if (!n.snip) await deleteNote(n.id);
   await dropVoices(id);
   const keys = await tx(['marks'], 'readonly', (t) =>
     reqP(t.objectStore('marks').index('bookId').getAllKeys(IDBKeyRange.only(id))),
