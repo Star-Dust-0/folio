@@ -181,6 +181,17 @@ export class Gestures {
       else this.dropPicked();
     }
 
+    // (the scissors taken up: the drag on the page is the box of a snip, drawn where she draws it, and the page does not
+    //  turn and nothing is written while it is in her hand)
+    if (this.snipArmed && this.phase === 'reading') {
+      const at = this.hitPage(e.clientX, e.clientY);
+      const page = at ? at.page : this.pageHere && this.pageHere();
+      if (page) {
+        this.snip = { page, x: e.clientX, y: e.clientY, id: e.pointerId, moved: 0 };
+        if (window.folio && window.folio.snip) window.folio.snip.boxOn(e.clientX, e.clientY, e.clientX, e.clientY);
+        return;
+      }
+    }
     const drawing = this.tool && (e.pointerType !== 'touch' || !this.app.penSeen);
     if (drawing) {
       const hit = this.hitPage(e.clientX, e.clientY);
@@ -290,6 +301,13 @@ export class Gestures {
     p.lt = now;
     p.far = Math.max(p.far || 0, Math.hypot(p.x - p.x0, p.y - p.y0));
     const g = this.gesture;
+
+    if (this.snip) {
+      if (e.pointerId !== this.snip.id) return;
+      this.snip.moved = Math.max(this.snip.moved, Math.hypot(e.clientX - this.snip.x, e.clientY - this.snip.y));
+      if (window.folio && window.folio.snip) window.folio.snip.boxOn(this.snip.x, this.snip.y, e.clientX, e.clientY);
+      return;
+    }
 
     if (g && g.mode === 'shape' && this.pointers.size >= 2) {
       const [a, b] = [...this.pointers.values()];
@@ -445,6 +463,30 @@ export class Gestures {
     this.pointers.delete(e.pointerId);
     if (!p) return;
     clearTimeout(this.holdT);
+    if (this.snip) {
+      const s = this.snip;
+      this.snip = null;
+      if (window.folio && window.folio.snip) window.folio.snip.boxOff();
+      if (e.pointerId === s.id && s.moved > 24) {
+        // (a box whose two corners are on two different pages is not a box on a page: it is left alone)
+        const h1 = this.hitPage(s.x, s.y);
+        const h2 = this.hitPage(e.clientX, e.clientY);
+        if (h1 && h2 && h1.page !== h2.page) return;
+        const a = h1 && h1.page === s.page ? [h1.u, h1.v] : this.spotOn(s.page, s.x, s.y);
+        const b = h2 && h2.page === s.page ? [h2.u, h2.v] : this.spotOn(s.page, e.clientX, e.clientY);
+        if (a && b && window.folio && window.folio.snip) {
+          // (the record keeps its heights from the top of the page, as the picture is cut from the top)
+          window.folio.snip.capture(s.page, {
+            x0: Math.min(a[0], b[0]),
+            x1: Math.max(a[0], b[0]),
+            y0: 1 - Math.max(a[1], b[1]),
+            y1: 1 - Math.min(a[1], b[1]),
+          });
+        }
+      }
+      this.app.invalidate();
+      return;
+    }
     const g = this.gesture;
     if (g && g.mode === 'pick') {
       this.gesture = null;
