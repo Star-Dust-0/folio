@@ -2173,7 +2173,10 @@ if ('serviceWorker' in navigator && window.isSecureContext) {
       if (!controlled || loading) return; // (the first install is not an update)
       loading = true;
       if (app.reader.isOpen || app.reader.phase === 'opening' || (app.ui && app.ui.rec)) app.ui.newBuild();
-      else location.reload();
+      else {
+        try { sessionStorage.setItem('folio.updating', '1'); } catch (e) {}
+        location.reload();
+      }
     });
     navigator.serviceWorker
       .register('sw.js', { updateViaCache: 'none' })
@@ -2182,7 +2185,10 @@ if ('serviceWorker' in navigator && window.isSecureContext) {
           if (!controlled || loading) return;
           loading = true;
           if (app.reader.isOpen || app.reader.phase === 'opening' || (app.ui && app.ui.rec)) app.ui.newBuild();
-          else location.reload();
+          else {
+            try { sessionStorage.setItem('folio.updating', '1'); } catch (e) {}
+            location.reload();
+          }
         };
         const watch = (worker) => {
           if (!worker) return;
