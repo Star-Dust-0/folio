@@ -185,6 +185,20 @@ export class NotesUI {
     dots.hidden = true;
     document.body.appendChild(dots);
     this.noteDots = dots;
+    // a note written in a hand, pressed on the page: a frame round it, and one way to delete it
+    const frame = document.createElement('div');
+    frame.id = 'note-frame';
+    frame.hidden = true;
+    frame.setAttribute('aria-hidden', 'true');
+    frame.innerHTML = '<button type="button" id="note-frame-del" aria-label="Delete this note" title="Delete this note"></button>';
+    document.body.appendChild(frame);
+    this.noteFrame = frame;
+    $('note-frame-del').innerHTML = ICON.close;
+    $('note-frame-del').addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.deleteSelectedNote();
+    });
+    this.pickedNote = null;
     this.noteCache = null;
   }
 
@@ -937,6 +951,121 @@ export class NotesUI {
     }
     this.forgetNotes();
     this.afterNotesChanged(note.page);
+  }
+
+  // ---------------------------------------------------------------- a note picked out on the page
+  /** A note written in a hand, pressed on the page: the frame is set round it, to carry it by or delete it from. */
+  selectHandNote(stroke, page) {
+    this.pickedNote = { kind: 'hand', id: (stroke && stroke.note) || '', page };
+    this.placeNoteFrame();
+  }
+
+  /** The arrow, or the words she placed, pressed on the page: the same frame round them. */
+  selectMarks(page, strokes) {
+    if (!strokes || !strokes.length) return;
+    this.pickedNote = { kind: 'ink', page, strokes: strokes.slice() };
+    this.placeNoteFrame();
+  }
+
+  /** Nothing picked out any more. */
+  clearHandNote() {
+    if (!this.pickedNote) return;
+    this.pickedNote = null;
+    if (this.noteFrame) this.noteFrame.hidden = true;
+  }
+
+  /** Round what she picked out, as the page shows it now. */
+  placeNoteFrame() {
+    const f = this.noteFrame;
+    if (!f) return;
+    const r = this.app.reader;
+    const pick = this.pickedNote;
+    if (!pick || !r || !r.isOpen || r.phase !== 'reading' || !r.pagePx || !r.ink) {
+      f.hidden = true;
+      return;
+    }
+    let box = null;
+    if (pick.kind === 'hand') {
+      const list = (r.ink.hand && r.ink.hand.get(pick.page)) || [];
+      const s = list.find((x) => (x.note || '') === pick.id);
+      if (!s) {
+        f.hidden = true;
+        this.pickedNote = null;
+        return;
+      }
+      // (the box the writing actually covers, worked out the same way it is drawn, so the frame encloses it)
+      const b = hand.handBox(s, (r.meta && r.meta.aspect) || 0.72);
+      box = { u0: b.u0, v0: b.v0, w: b.w, h: b.h };
+    } else {
+      // (the arrow and the words she placed: the frame goes round the whole of what she drew, not one stroke of it)
+      let u0 = Infinity;
+      let v0 = Infinity;
+      let u1 = -Infinity;
+      let v1 = -Infinity;
+      for (const s of pick.strokes) {
+        const pts = s.pts || [];
+        for (let i = 0; i + 1 < pts.length; i += 2) {
+          u0 = Math.min(u0, pts[i]);
+          u1 = Math.max(u1, pts[i]);
+          v0 = Math.min(v0, pts[i + 1]);
+          v1 = Math.max(v1, pts[i + 1]);
+        }
+        if (s.txt && typeof s.txt.x === 'number') {
+          u0 = Math.min(u0, s.txt.x);
+          v0 = Math.min(v0, s.txt.y);
+          u1 = Math.max(u1, s.txt.x + (s.txt.wide || 0));
+          v1 = Math.max(v1, s.txt.y);
+        }
+      }
+      if (!Number.isFinite(u0)) {
+        f.hidden = true;
+        return;
+      }
+      box = { u0: u0 - 0.008, v0: v0 - 0.008, w: u1 - u0 + 0.016, h: v1 - v0 + 0.016 };
+    }
+    const { u0, v0, w, h } = box;
+    const pts = [[u0, v0], [u0 + w, v0], [u0, v0 + h], [u0 + w, v0 + h]].map(([u, v]) => r.pagePx(pick.page, u, v));
+    if (pts.some((q) => !q)) {
+      f.hidden = true;
+      return;
+    }
+    const x0 = Math.min(...pts.map((q) => q[0]));
+    const x1 = Math.max(...pts.map((q) => q[0]));
+    const y0 = Math.min(...pts.map((q) => q[1]));
+    const y1 = Math.max(...pts.map((q) => q[1]));
+    const pad = 5;
+    f.hidden = false;
+    f.style.left = `${Math.round(x0 - pad)}px`;
+    f.style.top = `${Math.round(y0 - pad)}px`;
+    f.style.width = `${Math.round(Math.max(18, x1 - x0 + pad * 2))}px`;
+    f.style.height = `${Math.round(Math.max(18, y1 - y0 + pad * 2))}px`;
+    // (the button hangs clear of the writing, above the frame; with no room above, under it)
+    f.classList.toggle('below', y0 - 40 < 8);
+    f.classList.toggle('in', x1 + 17 > window.innerWidth);
+  }
+
+  /** What the frame holds goes: a note's writing and the recordings it carried, or the arrow she drew. */
+  async deleteSelectedNote() {
+    const pick = this.pickedNote;
+    const r = this.app.reader;
+    if (!pick || !r || !r.meta) return;
+    this.clearHandNote();
+    if (pick.kind === 'ink') {
+      if (r.ink && pick.strokes.length) r.ink.swapStrokes(pick.page, pick.strokes, null);
+      this.toast('Deleted', 1600);
+      return;
+    }
+    const id = pick.id;
+    if (!id) return;
+    const page = pick.page;
+    const before = await this.writtenNotes(r.meta.id);
+    const gone = before.find((n) => n.id === id);
+    await store.deleteNote(id);
+    for (const v of voiceIdsOf(gone)) await store.deleteVoice(v).catch(() => {});
+    // (the list it was in is read again, and the page's own writing with it)
+    this.forgetNotes();
+    this.afterNotesChanged(page);
+    this.toast('Note deleted', 1600);
   }
 
   async syncHand() {
