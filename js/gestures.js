@@ -302,6 +302,8 @@ export class Gestures {
         }
       }
       this.ink.pinchTo(dist / g.d0, turn, du, dv);
+      // (a note in a frame: the frame grows and shrinks with the writing under her fingers)
+      if (this.app.ui && this.app.ui.placeNoteFrame) this.app.ui.placeNoteFrame();
       this.app.invalidate();
       return;
     }
