@@ -35,7 +35,7 @@
 :root {
   --bg: #e6e3db;
   --fg: #1a1917;
-  --build: 214;
+  --build: 215;
   --ui: -apple-system, BlinkMacSystemFont, system-ui, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
   --serif: 'Folio Serif', 'Iowan Old Style', Georgia, serif;
   --flag: #d3252e;
@@ -2292,6 +2292,34 @@ body[data-mode='reading'] #empty {
 }
 #note-frame[hidden] {
   display: none;
+}
+/* A snip on the page: a thin border round the part of the page it took, so the border itself says a screenshot is here.
+   No fill, so the words under it still read. */
+#snip-marks {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9;
+}
+#snip-marks[hidden] {
+  display: none;
+}
+#snip-marks button {
+  position: absolute;
+  padding: 0;
+  border: 1.5px solid rgb(154 107 63 / 0.9);
+  border-radius: 4px;
+  background: rgb(154 107 63 / 0.06);
+  pointer-events: auto;
+}
+#snip-menu {
+  z-index: 40;
+  min-width: 140px;
+}
+#snip-menu button {
+  display: block;
+  width: 100%;
+  text-align: left;
 }
 #note-frame button {
   position: absolute;
