@@ -225,6 +225,29 @@ export class Gestures {
     this.armHold(hit, p);
     // (a note waiting for its spot: the tap that lands is the spot, even on the fore-edge, so the page does not turn)
     const placing = !!this.spotPicking;
+    // (a press on a note she wrote, or on the arrow or words she placed: a frame round it, and it comes along with her
+    //  finger from there. A press anywhere else is the page's own, and turns it as it always did.)
+    if (hit && !placing && !this.lit && !this.picked && this.app.ui && this.app.ui.selectMarks) {
+      const note = this.ink.handNoteAt(hit.page, hit.u, hit.v);
+      if (note && this.ink.grab(hit.page, hit.u, hit.v)) {
+        this.app.ui.selectHandNote(note, hit.page);
+        this.drawing = { mode: 'move', leaf: hit.leaf, front: hit.front, page: hit.page, pen: false, id: e.pointerId };
+        this.app.ui.writing();
+        this.app.invalidate();
+        return;
+      }
+      // (the arrow, the words she placed, a note she drew: what is annotated, not the lines of her own hand)
+      const marks = this.ink.grab(hit.page, hit.u, hit.v) && this.ink.moving ? this.ink.moving.group : null;
+      if (marks && marks.some((s) => s && (s.arrow || s.txt || s.n))) {
+        this.app.ui.selectMarks(hit.page, marks);
+        this.drawing = { mode: 'move', leaf: hit.leaf, front: hit.front, page: hit.page, pen: false, id: e.pointerId };
+        this.app.ui.writing();
+        this.app.invalidate();
+        return;
+      }
+      if (marks) this.ink.letGo(); // (her own writing: nothing was taken hold of)
+      this.app.ui.clearHandNote();
+    }
     if (hit && hit.uvx > 0.78 && !zoomed && !this.fan && !placing) {
       // grabbed near the fore-edge: lift the leaf right away
       const dir = hit.front ? +1 : -1;
@@ -444,7 +467,10 @@ export class Gestures {
         const last = this.hitPage(e.clientX, e.clientY);
         if (last) this.wrote = { at: performance.now(), ...last };
       }
-      if (this.drawing.mode === 'move') this.ink.letGo();
+      if (this.drawing.mode === 'move') {
+        this.ink.letGo();
+        if (this.app.ui && this.app.ui.placeNoteFrame) this.app.ui.placeNoteFrame();
+      }
       if (this.drawing.mode === 'follow') this.followEnd(e.type !== 'pointercancel' && !only);
       this.drawing = null;
       this.updateBar();
