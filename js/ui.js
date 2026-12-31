@@ -57,7 +57,7 @@ export class UI {
     });
     on('rb-undo', () => r().undo());
     on('rb-redo', () => r().undo(true));
-    on('rb-mag', () => this.app.toggleMagnifier());
+    on('rb-mag', () => this.toggleTray());
     on('rb-pages', () => this.toggleGoto());
     on('bar-name', () => {
       if (this.app.reader.isOpen) this.openBook();
@@ -329,8 +329,21 @@ export class UI {
     nameIt(b, `Back to page ${page}, where you were reading`);
   }
 
-  setMagnifier(on) {
-    $('rb-mag').setAttribute('aria-pressed', String(on));
+  /** The glasses beside the tray: one tap hides the row, another brings it back. It never moves, so the way back is
+   * always in the same place, and it stays out of the page's text. */
+  toggleTray(force) {
+    const off = force != null ? !force : this.body.dataset.tray !== 'off';
+    if (off) this.body.dataset.tray = 'off';
+    else delete this.body.dataset.tray;
+    const b = $('rb-mag');
+    b.setAttribute('aria-pressed', String(off));
+    nameIt(b, off ? 'Show the tools' : 'Hide the tools');
+    this.pokeChrome();
+  }
+
+  setMagnifier() {
+    // (the reading glass used to live on the glasses button; that button is the tray's own hide control now, and the
+    //  lens is still reachable from the menu where it always was)
   }
 
   toggleGoto(force) {
