@@ -1,11 +1,15 @@
 // The tools in the tray, and what can be set about the one in hand: shown on a scrap of printed paper, in its own ink.
 import { ICON } from './icons.js';
+import { TRAY_PIC } from './tray-pics.js';
 import { clamp } from './anim.js';
-import { inkSettings, PEN_COLORS, MARKER_COLORS, PENCIL_COLORS, PENCIL_GRADES, RANGES, TOOL_KIND, makeStroke, drawStroke, pointFactors } from './ink.js';
+import { inkSettings, PEN_COLORS, MARKER_COLORS, PENCIL_COLORS, PENCIL_GRADES, RANGES, TOOL_KIND, BASE_TOOL, ARROW, STRAIGHT, makeStroke, drawStroke, pointFactors } from './ink.js';
 import { $, choose, fill, slider } from './ui-common.js';
 import { drawTool } from './ui-pictures.js';
 
 const NAMES = { pen: 'Pen', arrow: 'Arrow', pencil: 'Pencil', marker: 'Highlighter', ruler: 'Ruler highlighter', eraser: 'Eraser' };
+// The shapes a tool lays, and the marks that stand for them.
+const SHAPE_NAMES = { line: 'A line', arrow: 'An arrow', straight: 'A straight line' };
+const SHAPE_ICON = { line: 'wobble', arrow: 'arrowShape', straight: 'rule' };
 
 /**
  * The colours on the chart: pigments mixed from the three primaries, in two strengths (a deep row and a pale one), and
@@ -80,6 +84,15 @@ const css = (rgb, a = 1) => `rgba(${rgb.join(',')},${a})`;
 export class InkUI {
   initInk() {
     this.tools = [...document.querySelectorAll('#tray [data-tool]')];
+    // One pen, one pencil, one highlighter: what each of them lays is a choice on the tool, not another button.
+    try {
+      this.shape = { pen: 'line', pencil: 'line', yellow: 'line', ...(JSON.parse(localStorage.getItem('folio.shape.v1') || '{}') || {}) };
+      // (the note button's letter is set by the notes panel after this runs, so the pictures are painted again once
+      //  boot has finished and the buttons have their own content)
+      for (const ms of [0, 400, 1200, 3000]) setTimeout(() => this.paintPics(), ms);
+    } catch {
+      this.shape = { pen: 'line', pencil: 'line', yellow: 'line' };
+    }
 
     this.buildInkRow();
     // a tap; or held (or right-clicked): its settings
@@ -127,7 +140,8 @@ export class InkUI {
     pop.addEventListener('click', (e) => {
       const b = e.target.closest('button');
       if (!b) return;
-      const { color, grade, tip, reset, lines, pigment, keep, forget } = b.dataset;
+      const { color, grade, tip, reset, lines, pigment, keep, forget, shape } = b.dataset;
+      if (shape) return this.setShape(BASE_TOOL[this.inkTool] || this.inkTool, shape);
       if (pigment != null) {
         const rgb = pigment.split(',').map(Number);
         inkSettings.setColor(this.inkTool, rgb);
@@ -158,7 +172,38 @@ export class InkUI {
   }
 
   /** Each tool in its ink. */
+  /** The tray's pictures: the reading hand becomes a book, the note a writing hand, the record a microphone, and her
+   * scissors a camera. Painted again after boot, because the buttons' own icons are set there and would win. */
+  paintPics() {
+    // (her four ink tools are drawn from her own sheet; the other four are pictures made in the same register, so the
+    //  whole row reads as one set of objects rather than a mix of objects and signs)
+    const pics = {
+      'rb-hand': ['tray-book', 'Reading: turn and move the pages'],
+      'rb-note': ['tray-hand', 'A handwritten note'],
+      'rb-rec': ['tray-mic', 'Record a voice note'],
+      'rb-snip': ['tray-camera', 'Take a picture of the page'],
+    };
+    for (const [id, [file, name]] of Object.entries(pics)) {
+      const el = $(id);
+      if (!el) continue;
+      // (other panels set these buttons' own content at boot and again when reading starts, so the picture is put back
+      //  whenever it is found missing rather than only once)
+      const here = el.firstElementChild;
+      if (here && here.tagName === 'IMG' && here.dataset.pic === file) continue;
+      const img = document.createElement('img');
+      img.src = TRAY_PIC[file];
+      img.alt = '';
+      img.draggable = false;
+      img.dataset.pic = file;
+      el.replaceChildren(img);
+      el.dataset.pic = file;
+      el.setAttribute('aria-label', name);
+      el.title = name;
+    }
+  }
+
   inkTools() {
+    this.paintPics();
     for (const b of this.tools) {
       const { tool } = b.dataset;
       const kind = TOOL_KIND[tool] || 'eraser';
@@ -313,7 +358,8 @@ export class InkUI {
   syncTools(tool) {
     if (tool) this.body.dataset.tool = tool;
     else delete this.body.dataset.tool;
-    for (const b of this.tools) b.setAttribute('aria-pressed', String(b.dataset.tool === tool));
+    const base = tool ? BASE_TOOL[tool] || tool : null;
+    for (const b of this.tools) b.setAttribute('aria-pressed', String(b.dataset.tool === base));
 
     // what is in her hand, in words: a pencil and a highlighter make very different marks, and a wrong tap should be
     // visible at a glance rather than looking like a bad highlight
@@ -343,6 +389,27 @@ export class InkUI {
     drawTool($('tray-mini').firstChild, TOOL_KIND[tool] || 'eraser', this.inkRgb(tool));
   }
 
+  /** The tool a button puts in her hand: the base tool, or the shape she last chose for it. */
+  toolFor(base) {
+    const shape = this.shape[base] || 'line';
+    if (shape === 'line') return base;
+    return `${base}-${shape}`;
+  }
+
+  /** Choose a shape for the tool whose settings are open, and take that shape up if the tool is in hand. */
+  setShape(base, shape) {
+    this.shape[base] = shape;
+    try {
+      localStorage.setItem('folio.shape.v1', JSON.stringify(this.shape));
+    } catch {
+      /* not persisted this time */
+    }
+    const r = this.app.reader;
+    const wasBase = BASE_TOOL[r.tool] || r.tool;
+    if (r.tool && wasBase === base) r.setTool(this.toolFor(base));
+    this.buildInkPop();
+  }
+
   /** Tap: take a tool up or put it back. With settings open, a tap on another tool shows that one's. */
   toolTap(tool) {
     const r = this.app.reader;
@@ -351,21 +418,21 @@ export class InkUI {
     // again before the highlighter was the thing in her hand.
     if (this.popped && this.popped.id === 'ink-pop') {
       this.toggleInkPop(false);
-      if (tool && r.tool !== tool) r.setTool(tool);
+      if (tool && r.tool !== this.toolFor(tool)) r.setTool(this.toolFor(tool));
       this.pokeChrome();
       return;
     }
     // A tap on the tool already in hand puts it down again (setTool toggles), so she can go back to reading with
     // nothing in her hand. Its settings are still a hold away, as every tool's are: a tap that opened them left her
     // holding a pen she could not put down, which is the thing she called out.
-    if (tool) r.setTool(tool);
+    if (tool) r.setTool(this.toolFor(tool));
     this.pokeChrome();
   }
 
   /** Hold: take it up (if it isn't in hand) and open its settings. */
   toolSettings(tool) {
     const r = this.app.reader;
-    if (r.tool !== tool) r.setTool(tool);
+    if (r.tool !== this.toolFor(tool)) r.setTool(this.toolFor(tool));
     this.pokeChrome(); // (they open over the tray)
     this.toggleInkPop(true, tool);
   }
@@ -388,6 +455,17 @@ export class InkUI {
     const pop = $('ink-pop');
     pop.setAttribute('aria-label', NAMES[kind]);
     const name = `<p class="ip-name">${NAMES[kind]}</p>`;
+    // (the shapes this tool can lay: a line, an arrow, or a ruled straight line)
+    const base = BASE_TOOL[tool] || tool;
+    const shapeNow = this.shape[base] || 'line';
+    // (a straight line no longer needs a mode: a hand-drawn line that was meant to be straight comes out straight on
+    //  its own, so the only shape left to choose is the arrow)
+    const shapes = kind === 'pen' || kind === 'pencil' ? ['line', 'straight', 'arrow'] : kind === 'marker' ? ['line', 'straight'] : [];
+    const shapeRow = shapes.length
+      ? `<div class="seg shape" role="radiogroup" aria-label="Shape" style="width:${shapes.length * 44}px">${shapes
+          .map((s) => `<button type="button" role="radio" data-shape="${s}" aria-checked="${s === shapeNow}" aria-label="${SHAPE_NAMES[s]}" title="${SHAPE_NAMES[s]}">${ICON[SHAPE_ICON[s]]}</button>`)
+          .join('')}</div>`
+      : '';
     const reset = `<button type="button" class="ib" data-reset="1" aria-label="As it came" title="As it came" style="min-width:40px;height:40px">${ICON.reset}</button>`;
     const kept = inkSettings.palette;
     const now = inkSettings.rgbOf(tool);
@@ -397,6 +475,7 @@ export class InkUI {
       const onGrid = RANGE.some(same);
       pop.innerHTML = [
         name,
+        shapeRow,
         '<canvas id="ip-preview" aria-hidden="true"></canvas>',
         `<div class="hl-five" role="radiogroup" aria-label="The five washes">${MARKER_COLORS.slice(0, 5)
           .map((c) => `<button type="button" role="radio" class="hl-dot" data-color="${c.id}" aria-checked="${!st.rgb && c.id === st.color}" aria-label="${c.name}" title="${c.name}" style="--wash:${c.ui}"></button>`)
@@ -414,6 +493,7 @@ export class InkUI {
     }
     pop.innerHTML = [
       name,
+      shapeRow,
       '<canvas id="ip-preview" aria-hidden="true"></canvas>',
       kind === 'eraser' ? '' : `<div class="range" role="group" aria-label="Every colour">${RANGE.map((c) => `<button type="button" class="pig" data-pigment="${c.rgb.join(',')}" aria-label="${c.name}" title="${c.name}"${same(c) ? ' aria-pressed="true"' : ''} style="--pig:${css(c.rgb)}"></button>`).join('')}</div>`,
       kind === 'eraser' ? '' : `<div class="keep" role="group" aria-label="Your colours"><span class="k">Kept</span>${kept
