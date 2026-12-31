@@ -35,7 +35,7 @@
 :root {
   --bg: #e6e3db;
   --fg: #1a1917;
-  --build: 209;
+  --build: 210;
   --ui: -apple-system, BlinkMacSystemFont, system-ui, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
   --serif: 'Folio Serif', 'Iowan Old Style', Georgia, serif;
   --flag: #d3252e;
@@ -2276,6 +2276,46 @@ body[data-mode='reading'] #empty {
   pointer-events: auto;
 }
 #note-dots button svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* A note written in a hand, pressed on the page: a frame round its writing, semi-transparent so the words still read. */
+#note-frame {
+  position: fixed;
+  z-index: 9;
+  pointer-events: none;
+  border: 1.5px solid rgb(58 46 24 / 0.55);
+  background: rgb(244 232 200 / 0.22);
+  border-radius: 7px;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.3);
+}
+#note-frame[hidden] {
+  display: none;
+}
+#note-frame button {
+  position: absolute;
+  right: -6px;
+  top: -34px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #2c2517;
+  color: #f6efe0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+  box-shadow: 0 1px 5px rgb(0 0 0 / 0.4);
+}
+#note-frame.in button {
+  right: -6px;
+}
+/* (no room above it: the button hangs under the frame instead, still clear of the writing) */
+#note-frame.below button {
+  top: calc(100% + 8px);
+}
+#note-frame button svg {
   width: 15px;
   height: 15px;
 }
