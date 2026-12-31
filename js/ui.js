@@ -58,7 +58,6 @@ export class UI {
     on('rb-undo', () => r().undo());
     on('rb-redo', () => r().undo(true));
     on('rb-mag', () => this.app.toggleMagnifier());
-    on('rb-hide', () => this.toggleTray());
     on('rb-pages', () => this.toggleGoto());
     on('bar-name', () => {
       if (this.app.reader.isOpen) this.openBook();
@@ -346,12 +345,11 @@ export class UI {
   /** The glasses beside the tray: one tap hides the row, another brings it back. It never moves, so the way back is
    * always in the same place, and it stays out of the page's text. */
   toggleTray(force) {
+    // (there is no control that hides the row any more: she asked for it to go, and nothing replaced it. The row can
+    //  still step aside by itself while she reads, which is the reading chrome, not this.)
     const off = force != null ? !force : this.body.dataset.tray !== 'off';
     if (off) this.body.dataset.tray = 'off';
     else delete this.body.dataset.tray;
-    const b = $('rb-hide');
-    b.setAttribute('aria-pressed', String(off));
-    nameIt(b, off ? 'Show the tools' : 'Hide the tools');
     this.pokeChrome();
   }
 
