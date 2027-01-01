@@ -16,8 +16,11 @@ fun parseVersionCode(version: String): Int {
     return (major * 10000 + minor * 100 + patch).coerceAtLeast(1)
 }
 
+val generatedWebAssetsDir = layout.buildDirectory.dir("generated/webAssets")
+val generatedAppIconsDir = layout.buildDirectory.dir("generated/appIconsRes")
+
 val syncWebAssets = tasks.register<Sync>("syncWebAssets") {
-    into(layout.buildDirectory.dir("generated/webAssets"))
+    into(generatedWebAssetsDir)
     into("web") {
         from(repoRoot) {
             include(
@@ -52,7 +55,7 @@ val syncWebAssets = tasks.register<Sync>("syncWebAssets") {
 }
 
 val syncAppIcons = tasks.register<Sync>("syncAppIcons") {
-    into(layout.buildDirectory.dir("generated/appIconsRes"))
+    into(generatedAppIconsDir)
     into("drawable-nodpi") {
         from(File(repoRoot, "icons/icon-512.png")) {
             rename { "ic_launcher_foreground.png" }
@@ -119,8 +122,8 @@ android {
         }
     }
 
-    sourceSets["main"].assets.srcDir(syncWebAssets)
-    sourceSets["main"].res.srcDir(syncAppIcons)
+    sourceSets["main"].assets.srcDir(generatedWebAssetsDir.get().asFile)
+    sourceSets["main"].res.srcDir(generatedAppIconsDir.get().asFile)
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -151,4 +154,19 @@ tasks.register<Copy>("distReleaseApk") {
         rename { "Folio-$folioVersion-android.apk" }
     }
     into(File(rootProject.projectDir, "dist"))
+}
+
+tasks.configureEach {
+    if (name != "syncWebAssets" && name != "syncAppIcons") {
+        if (
+            name == "preBuild" ||
+            name.contains("Asset") ||
+            name.contains("Res") ||
+            name.contains("SourceSetPaths") ||
+            name.contains("Manifest") ||
+            name.contains("Lint")
+        ) {
+            dependsOn(syncWebAssets, syncAppIcons)
+        }
+    }
 }
