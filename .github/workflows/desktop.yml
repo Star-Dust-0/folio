@@ -1,4 +1,4 @@
-# Builds Folio for Windows and Linux, and puts both files on a release.
+# Builds Folio for Windows, Linux, and Android, and puts all files on a release.
 # Started by a tag (v1.0.0) or by hand with "Run workflow" and a version.
 name: Desktop
 
@@ -69,9 +69,56 @@ jobs:
             desktop/dist/Folio-*.deb
             desktop/dist/latest*.yml
 
+  android:
+    name: android
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.8'
+      # Optional persistent signing: set ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD,
+      # ANDROID_KEY_ALIAS, and ANDROID_KEY_PASSWORD in repository secrets so updates install
+      # in place over previous versions. Without them, Gradle falls back to debug signing.
+      - name: Decode release keystore (if configured)
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > /tmp/folio-release.jks
+            echo "ANDROID_KEYSTORE_PATH=/tmp/folio-release.jks" >> "$GITHUB_ENV"
+          fi
+      - name: Build APK
+        run: gradle distReleaseApk --no-daemon "-PfolioVersion=$VERSION"
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      - name: Remove decoded keystore
+        if: always()
+        run: rm -f /tmp/folio-release.jks
+      - uses: actions/upload-artifact@v4
+        with:
+          name: folio-android
+          if-no-files-found: error
+          path: android/dist/Folio-*-android.apk
+
   release:
     name: Release
-    needs: [version, build]
+    needs: [version, build, android]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -91,6 +138,8 @@ jobs:
           **Windows**: `Folio-__VERSION__-windows-x64.exe` is the installer. It is not code-signed, so Windows shows a SmartScreen warning the first time it runs: choose "More info", then "Run anyway".
 
           **Linux**: `Folio-__VERSION__-linux-amd64.deb` installs with your package manager; `Folio-__VERSION__-linux-x86_64.AppImage` runs without installing (make it executable, then run it).
+
+          **Android**: `Folio-__VERSION__-android.apk` installs directly on Android 7.0+ (enable installing unknown apps if prompted).
 
           Install the .deb from a terminal:
 

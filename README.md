@@ -42,11 +42,15 @@ The AppImage needs FUSE (`libfuse2` on recent Ubuntu). If it says FUSE is missin
 ./Folio.AppImage --appimage-extract-and-run
 ```
 
-The assets in the newest release are named `Folio-<version>-linux-amd64.deb`, `Folio-<version>-linux-x86_64.AppImage` and `Folio-<version>-windows-x64.exe`.
+The assets in the newest release are named `Folio-<version>-linux-amd64.deb`, `Folio-<version>-linux-x86_64.AppImage`, `Folio-<version>-windows-x64.exe` and `Folio-<version>-android.apk`.
 
 ## Install on Windows
 
 `Folio-<version>-windows-x64.exe` is the installer. It is not code-signed, so Windows shows a SmartScreen warning the first time it runs: choose "More info", then "Run anyway".
+
+## Install on Android
+
+`Folio-<version>-android.apk` installs directly on Android 7.0+. Download it from the latest release and open the APK (allow installing unknown apps if Android prompts). Everything works offline and stays on the device, and you can open PDF, EPUB, and text files directly in Folio from your file manager.
 
 ## Credits
 
