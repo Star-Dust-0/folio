@@ -2,4 +2,5 @@
 <resources>
     <color name="folio_bg">#e6e3db</color>
     <color name="folio_bg_dark">#1a1917</color>
+    <color name="ic_launcher_background">#23473b</color>
 </resources>

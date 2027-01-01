@@ -4,6 +4,7 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.net.Uri
@@ -12,14 +13,15 @@ import android.os.Bundle
 import android.os.Message
 import android.provider.OpenableColumns
 import android.util.Base64
+import android.util.Log
 import android.view.ViewGroup
+import android.webkit.ConsoleMessage
 import android.webkit.JavascriptInterface
 import android.webkit.PermissionRequest
 import android.webkit.URLUtil
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
-import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -34,58 +36,27 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.FileOutputStream
-import java.io.IOException
-import java.net.URLDecoder
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Folio as an Android app: a full-screen WebView around the same files the website serves.
+ * Folio as an Android app: a full-screen WebView around the same files the website serves,
+ * loaded from LocalAssetServer (127.0.0.1) so ES module workers and pdf.js work natively.
  * Nothing in ../js knows about Android; file opening, exports, back navigation, and system-bar
  * tinting are wired from here through window.folio.
  */
 class MainActivity : AppCompatActivity() {
 
-    companion object {
-        // Stable HTTPS origin: everyone's library (IndexedDB) lives under this origin across updates.
-        private const val APP_HOST = "appassets.androidplatform.net"
-        private const val APP_ORIGIN = "https://$APP_HOST"
-
-        private val MIME_TYPES = mapOf(
-            "html" to "text/html",
-            "js" to "text/javascript",
-            "mjs" to "text/javascript",
-            "css" to "text/css",
-            "json" to "application/json",
-            "webmanifest" to "application/manifest+json",
-            "png" to "image/png",
-            "jpg" to "image/jpeg",
-            "jpeg" to "image/jpeg",
-            "webp" to "image/webp",
-            "svg" to "image/svg+xml",
-            "woff2" to "font/woff2",
-            "woff" to "font/woff",
-            "ttf" to "font/ttf",
-            "bin" to "application/octet-stream",
-            "pfb" to "application/octet-stream",
-            "txt" to "text/plain",
-            "pdf" to "application/pdf",
-            "zip" to "application/zip",
-            "gz" to "application/gzip",
-        )
-
-        private val UTF8_EXTENSIONS = setOf("html", "js", "mjs", "css", "json", "webmanifest", "svg", "txt")
-    }
+    private var appPort: Int = 0
+    private var appOrigin: String = ""
 
     private lateinit var rootContainer: FrameLayout
     private lateinit var webView: WebView
 
     private var appReady = false
     private val pendingUris = mutableListOf<Uri>()
-    private val lentFiles = ConcurrentHashMap<String, Uri>()
 
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
     private var pendingAudioPermissionRequest: PermissionRequest? = null
@@ -158,6 +129,13 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        appPort = LocalAssetServer.start(this)
+        appOrigin = LocalAssetServer.origin()
+
+        if ((applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+            WebView.setWebContentsDebuggingEnabled(true)
+        }
+
         WindowCompat.setDecorFitsSystemWindows(window, false)
         applySystemBars(Color.parseColor("#e6e3db"), isDark = false)
 
@@ -189,7 +167,7 @@ class MainActivity : AppCompatActivity() {
                 setSupportMultipleWindows(true)
                 javaScriptCanOpenWindowsAutomatically = false
                 allowFileAccess = false
-                allowContentAccess = false
+                allowContentAccess = true
                 cacheMode = WebSettings.LOAD_DEFAULT
                 textZoom = 100
             }
@@ -213,7 +191,7 @@ class MainActivity : AppCompatActivity() {
 
         setupBackNavigation()
         collectIncomingUris(intent)
-        webView.loadUrl("$APP_ORIGIN/")
+        webView.loadUrl("$appOrigin/")
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -273,38 +251,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun createWebViewClient(): WebViewClient = object : WebViewClient() {
 
-        override fun shouldInterceptRequest(
-            view: WebView,
-            request: WebResourceRequest,
-        ): WebResourceResponse? {
-            val uri = request.url
-            if (uri.scheme != "https" || uri.host != APP_HOST) return null
-
-            val rawPath = uri.path ?: "/"
-
-            // Service worker is unnecessary inside the APK (files are already local).
-            if (rawPath == "/sw.js") {
-                return notFoundResponse()
-            }
-
-            // One-time stream for a book opened from Android's file manager or share sheet.
-            if (rawPath.startsWith("/.open/")) {
-                val token = rawPath.removePrefix("/.open/")
-                val targetUri = lentFiles.remove(token) ?: return notFoundResponse()
-                return try {
-                    val stream = contentResolver.openInputStream(targetUri) ?: return notFoundResponse()
-                    WebResourceResponse("application/octet-stream", null, stream)
-                } catch (_: Exception) {
-                    notFoundResponse()
-                }
-            }
-
-            return serveBundledAsset(rawPath)
-        }
-
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
             val uri = request.url
-            if (uri.scheme == "https" && uri.host == APP_HOST) return false
+            if (uri.scheme == "http" && uri.host == "127.0.0.1" && uri.port == appPort) return false
             if (uri.scheme == "https" || uri.scheme == "http") {
                 openExternally(uri)
             }
@@ -318,13 +267,24 @@ class MainActivity : AppCompatActivity() {
 
         override fun onPageFinished(view: WebView, url: String?) {
             super.onPageFinished(view, url)
-            if (url != null && url.startsWith(APP_ORIGIN)) {
+            if (url != null && url.startsWith(appOrigin)) {
                 injectAndroidGlue()
             }
         }
     }
 
     private fun createWebChromeClient(): WebChromeClient = object : WebChromeClient() {
+
+        override fun onConsoleMessage(consoleMessage: ConsoleMessage): Boolean {
+            val level = consoleMessage.messageLevel()
+            if (level == ConsoleMessage.MessageLevel.ERROR || level == ConsoleMessage.MessageLevel.WARNING) {
+                Log.w(
+                    "FolioWeb",
+                    "${level.name}: ${consoleMessage.message()} (${consoleMessage.sourceId()}:${consoleMessage.lineNumber()})",
+                )
+            }
+            return false
+        }
 
         override fun onShowFileChooser(
             webView: WebView,
@@ -399,46 +359,6 @@ class MainActivity : AppCompatActivity() {
             return true
         }
     }
-
-    private fun serveBundledAsset(rawPath: String): WebResourceResponse {
-        val decoded = try {
-            URLDecoder.decode(rawPath, "UTF-8")
-        } catch (_: Exception) {
-            return notFoundResponse()
-        }
-
-        val normalized = decoded.trimStart('/').ifEmpty { "index.html" }
-        val safePath = if (normalized.endsWith("/")) "${normalized}index.html" else normalized
-
-        // Prevent path traversal outside assets/web/.
-        if (safePath.split('/').any { it == ".." || it == "." }) {
-            return notFoundResponse()
-        }
-
-        val assetPath = "web/$safePath"
-        return try {
-            val stream = assets.open(assetPath)
-            val ext = safePath.substringAfterLast('.', "").lowercase()
-            val mime = MIME_TYPES[ext] ?: "application/octet-stream"
-            val encoding = if (ext in UTF8_EXTENSIONS) "utf-8" else null
-            val headers = mapOf(
-                "X-Content-Type-Options" to "nosniff",
-                "Cache-Control" to "no-cache",
-            )
-            WebResourceResponse(mime, encoding, 200, "OK", headers, stream)
-        } catch (_: IOException) {
-            notFoundResponse()
-        }
-    }
-
-    private fun notFoundResponse(): WebResourceResponse = WebResourceResponse(
-        "text/plain",
-        "utf-8",
-        404,
-        "Not Found",
-        emptyMap(),
-        ByteArrayInputStream("Not found".toByteArray()),
-    )
 
     private fun injectAndroidGlue() {
         val glue = """
@@ -544,11 +464,10 @@ class MainActivity : AppCompatActivity() {
 
         val jsonList = JSONArray()
         for (uri in batch) {
-            val token = UUID.randomUUID().toString()
-            lentFiles[token] = uri
             val item = JSONObject().apply {
-                put("url", "$APP_ORIGIN/.open/$token")
+                put("url", LocalAssetServer.lendUri(uri))
                 put("name", resolveDisplayName(uri))
+                put("mime", contentResolver.getType(uri) ?: "")
             }
             jsonList.put(item)
         }
@@ -559,7 +478,7 @@ class MainActivity : AppCompatActivity() {
               const folio = window.folio;
               if (!folio) return;
               const files = await Promise.all(
-                list.map(async ({ url, name }) => new File([await (await fetch(url)).blob()], name))
+                list.map(async ({ url, name, mime }) => new File([await (await fetch(url)).blob()], name, mime ? { type: mime } : undefined))
               );
               if (files.length > 1) return void folio.addFiles(files);
               let res = null;
